@@ -1,0 +1,39 @@
+node_modules/
+
+# Keep local and deployment secrets out of source control; retain examples.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Build output, tool caches, and local editor state.
+dist/
+build/
+coverage/
+.vite/
+.vercel/
+.cache/
+.tsupgrader/
+.DS_Store
+Thumbs.db
+
+# Local credentials, databases, logs, and temporary files.
+demo-credentials.txt
+admin-credentials.txt
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.db
+*.sqlite
+*.sqlite3
+*.tmp
+*.temp
+
+# Generated browser-test screenshots.
+tests/e2e/artifacts/
+
+# Generated modernization assessments/plans are workspace artifacts.
+.github/modernize/

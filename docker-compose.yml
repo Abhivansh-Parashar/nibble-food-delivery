@@ -1,0 +1,12 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: hitbullseye-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - hitbullseye-mongo-data:/data/db
+
+volumes:
+  hitbullseye-mongo-data:

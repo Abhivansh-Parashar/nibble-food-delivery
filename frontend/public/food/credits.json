@@ -1,0 +1,275 @@
+{
+  "butter-chicken": {
+    "title": "File:Chicken makhani.jpg",
+    "artist": "stu_spivack",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Chicken_makhani.jpg"
+  },
+  "chicken-curry": {
+    "title": "File:Chicken Curry 9.jpg",
+    "artist": "Gaurav Dhwaj Khadka",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Chicken_Curry_9.jpg"
+  },
+  "paneer-curry": {
+    "title": "File:Paneer butter masala 2.jpg",
+    "artist": "Gannu03",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Paneer_butter_masala_2.jpg"
+  },
+  "dal": {
+    "title": "File:Dal Makhani.jpg",
+    "artist": "Charles Haynes",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Dal_Makhani.jpg"
+  },
+  "chole": {
+    "title": "File:Chole Bhature 6.jpg",
+    "artist": "Gannu03",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Chole_Bhature_6.jpg"
+  },
+  "rajma": {
+    "title": "File:Rajma Red Kidney Bean dish India.jpg",
+    "artist": "Scott Veg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Rajma_Red_Kidney_Bean_dish_India.jpg"
+  },
+  "saag": {
+    "title": "File:Sarson Ka Saag - Mohali 2016-08-06 8227.JPG",
+    "artist": "Biswarup Ganguly",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Sarson_Ka_Saag_-_Mohali_2016-08-06_8227.JPG"
+  },
+  "veg-curry": {
+    "title": "File:Aloo gobi.jpg",
+    "artist": "Unknown",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Aloo_gobi.jpg"
+  },
+  "naan": {
+    "title": "File:Wheat Naan 3.jpg",
+    "artist": "Yakshitha",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Wheat_Naan_3.jpg"
+  },
+  "paratha": {
+    "title": "File:Paratha from Narathiwas, Thailand.jpg",
+    "artist": "Vee Satayamas",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Paratha_from_Narathiwas,_Thailand.jpg"
+  },
+  "roti": {
+    "title": "File:Tandoori-rotis.jpg",
+    "artist": "Ravi Dwivedi",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Tandoori-rotis.jpg"
+  },
+  "dosa": {
+    "title": "File:Masala dosa 01.jpg",
+    "artist": "Marajozkee",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Masala_dosa_01.jpg"
+  },
+  "idli": {
+    "title": "File:Idli Sambar-Noida-UP-SP004.jpg",
+    "artist": "Sutapa Pal",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Idli_Sambar-Noida-UP-SP004.jpg"
+  },
+  "vada": {
+    "title": "File:ഉഴുന്നുവടകൾ.JPG",
+    "artist": "Sugeesh at ml.wikipedia",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:%E0%B4%89%E0%B4%B4%E0%B5%81%E0%B4%A8%E0%B5%8D%E0%B4%A8%E0%B5%81%E0%B4%B5%E0%B4%9F%E0%B4%95%E0%B5%BE.JPG"
+  },
+  "croissant": {
+    "title": "File:Croissant with jam and butter - Little Miss Piggies.jpg",
+    "artist": "Andy Li",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Croissant_with_jam_and_butter_-_Little_Miss_Piggies.jpg"
+  },
+  "muffin": {
+    "title": "File:Plain vanilla muffin in Tuntorp.jpg",
+    "artist": "W.carter",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Plain_vanilla_muffin_in_Tuntorp.jpg"
+  },
+  "cinnamon-roll": {
+    "title": "File:Rollo de canela (Cinnamon roll).jpg",
+    "artist": "Horacio Cambeiro",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Rollo_de_canela_(Cinnamon_roll).jpg"
+  },
+  "nuggets": {
+    "title": "File:Chicken nuggets on a plate.jpg",
+    "artist": "Jiafei Slay Queen",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Chicken_nuggets_on_a_plate.jpg"
+  },
+  "maggi": {
+    "title": "File:Pizza special Maggi noodles (2025).jpg",
+    "artist": "Gpkp",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Pizza_special_Maggi_noodles_(2025).jpg"
+  },
+  "lassi": {
+    "title": "File:Lassi 1.jpg",
+    "artist": "Gaurav Dhwaj Khadka",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Lassi_1.jpg"
+  },
+  "chaat": {
+    "title": "File:Crispy Pani Puri.jpg",
+    "artist": "Teena Sometimes",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Crispy_Pani_Puri.jpg"
+  },
+  "gulab-jamun": {
+    "title": "File:Two Gulab Jamun in a plate 01.jpg",
+    "artist": "Suyash.dwivedi",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Two_Gulab_Jamun_in_a_plate_01.jpg"
+  },
+  "jalebi": {
+    "title": "File:Jalebi PK013.jpg",
+    "artist": "PallaviKhale",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Jalebi_PK013.jpg"
+  },
+  "ladoo": {
+    "title": "File:Laddu preparation for Punjabi wedding 06.jpg",
+    "artist": "Satdeep Gill",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Laddu_preparation_for_Punjabi_wedding_06.jpg"
+  },
+  "barfi": {
+    "title": "File:Barfi.JPG",
+    "artist": "Miansari66",
+    "license": "Public domain",
+    "licenseUrl": "https://commons.wikimedia.org/wiki/File:Barfi.JPG",
+    "source": "https://commons.wikimedia.org/wiki/File:Barfi.JPG"
+  },
+  "halwa": {
+    "title": "File:Delicious Gajar Ka Halwa.jpg",
+    "artist": "Sharvarism",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Delicious_Gajar_Ka_Halwa.jpg"
+  },
+  "rice": {
+    "title": "File:Jeera-rice.JPG",
+    "artist": "Sonia Goyal",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Jeera-rice.JPG"
+  },
+  "kulcha": {
+    "title": "File:Amritsari Kulcha served with chhole.jpg",
+    "artist": "Ravi Dwivedi",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Amritsari_Kulcha_served_with_chhole.jpg"
+  },
+  "papad": {
+    "title": "File:Stack of papadums.jpg",
+    "artist": "Windell H. Oskay",
+    "license": "CC BY 2.5",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.5",
+    "source": "https://commons.wikimedia.org/wiki/File:Stack_of_papadums.jpg"
+  },
+  "curd-rice": {
+    "title": "File:Curd rice in ICH Bhopal.jpg",
+    "artist": "Suyash Dwivedi",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Curd_rice_in_ICH_Bhopal.jpg"
+  },
+  "lemon-rice": {
+    "title": "File:Chitranna (Lemon Rice) prepared by an indian woman.jpg",
+    "artist": "Dahivada",
+    "license": "GFDL",
+    "licenseUrl": "http://www.gnu.org/copyleft/fdl.html",
+    "source": "https://commons.wikimedia.org/wiki/File:Chitranna_(Lemon_Rice)_prepared_by_an_indian_woman.jpg"
+  },
+  "buttermilk": {
+    "title": "File:Mint lassi.jpg",
+    "artist": "Nitin",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Mint_lassi.jpg"
+  },
+  "chicken-tikka": {
+    "title": "File:Chicken tikka in Araku Valley, Andhra Pradesh 01.jpg",
+    "artist": "Satdeep Gill",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Chicken_tikka_in_Araku_Valley,_Andhra_Pradesh_01.jpg"
+  },
+  "garlic-bread": {
+    "title": "File:Garlic bread baguettes 2.jpg",
+    "artist": "Infrogmation",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Garlic_bread_baguettes_2.jpg"
+  },
+  "spring-roll": {
+    "title": "File:Spring roll 5.jpg",
+    "artist": "Gannu03",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Spring_roll_5.jpg"
+  },
+  "biryani": {
+    "title": "File:A home made plate of mutton biryani served with chicken kassa cooked in the bengali style.jpg",
+    "artist": "Subhrajyoti07",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:A_home_made_plate_of_mutton_biryani_served_with_chicken_kassa_cooked_in_the_bengali_style.jpg"
+  },
+  "rasmalai": {
+    "title": "File:Rasmalai Secretlondon 09.jpg",
+    "artist": "Secretlondon",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Rasmalai_Secretlondon_09.jpg"
+  },
+  "rasgulla": {
+    "title": "File:Rasgullas from Odisha and Bengal.jpg",
+    "artist": "Utcursch",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Rasgullas_from_Odisha_and_Bengal.jpg"
+  },
+  "phirni": {
+    "title": "File:Phirni at Cool Point, Chandni Chawk.jpg",
+    "artist": "Anwesha394",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Phirni_at_Cool_Point,_Chandni_Chawk.jpg"
+  }
+}
