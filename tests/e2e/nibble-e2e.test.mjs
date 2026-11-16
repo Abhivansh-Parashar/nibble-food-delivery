@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,7 +22,7 @@ const results = {
 
 const screenshotDirectory = fileURLToPath(new URL("./artifacts/", import.meta.url));
 
-async function createAdminFixtures(adminEmail, adminPassword, partnerEmail, partnerPassword) {
+async function createAdminFixtures(adminEmail, adminPassword, partnerEmail, partnerPassword, driverEmail, driverPassword) {
   if (!process.env.MONGO_URI) throw new Error("MONGO_URI is required to create temporary E2E admin fixtures.");
   const mongoose = (await import("mongoose")).default;
   const { User } = await import("../../src/models/User.js");
@@ -31,20 +31,27 @@ async function createAdminFixtures(adminEmail, adminPassword, partnerEmail, part
   try {
     await User.create([
       { name: "E2E Administrator", email: adminEmail, role: "admin", passwordHash: await hashPassword(adminPassword) },
-      { name: "E2E Pending Partner", email: partnerEmail, role: "partner", passwordHash: await hashPassword(partnerPassword) }
+      { name: "E2E Pending Partner", email: partnerEmail, role: "partner", passwordHash: await hashPassword(partnerPassword) },
+      {
+        name: "E2E Delivery Partner",
+        email: driverEmail,
+        role: "partner",
+        passwordHash: await hashPassword(driverPassword),
+        partnerProfile: { verificationStatus: "verified" }
+      }
     ]);
   } finally {
     await mongoose.disconnect();
   }
 }
 
-async function removeAdminFixtures(adminEmail, partnerEmail) {
-  if (!adminEmail || !partnerEmail || !process.env.MONGO_URI) return;
+async function removeAdminFixtures(adminEmail, partnerEmail, driverEmail) {
+  if (!adminEmail || !partnerEmail || !driverEmail || !process.env.MONGO_URI) return;
   const mongoose = (await import("mongoose")).default;
   const { User } = await import("../../src/models/User.js");
   await mongoose.connect(process.env.MONGO_URI);
   try {
-    await User.deleteMany({ email: { $in: [adminEmail, partnerEmail] } });
+    await User.deleteMany({ email: { $in: [adminEmail, partnerEmail, driverEmail] } });
   } finally {
     await mongoose.disconnect();
   }
@@ -115,11 +122,14 @@ async function run() {
   let restaurantContext;
   let driverContext;
   let adminContext;
+  let googleContext;
   let driverSignedIn = false;
   const adminEmail = `e2e_admin_${suffix}@nibble.test`;
   const adminPassword = crypto.randomBytes(18).toString("base64url");
   const pendingPartnerEmail = `e2e_pending_partner_${suffix}@nibble.test`;
   const pendingPartnerPassword = crypto.randomBytes(18).toString("base64url");
+  const driverEmail = `e2e_driver_${suffix}@nibble.test`;
+  const driverPassword = crypto.randomBytes(18).toString("base64url");
   let adminFixturesCreated = false;
 
   try {
@@ -141,19 +151,47 @@ async function run() {
       permissions: ["geolocation"]
     });
     adminContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    googleContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
     adminFixturesCreated = true;
-    await createAdminFixtures(adminEmail, adminPassword, pendingPartnerEmail, pendingPartnerPassword);
+    await createAdminFixtures(adminEmail, adminPassword, pendingPartnerEmail, pendingPartnerPassword, driverEmail, driverPassword);
 
     customerPage = await customerContext.newPage();
     restaurantPage = await restaurantContext.newPage();
     driverPage = await driverContext.newPage();
     adminPage = await adminContext.newPage();
-    await Promise.all([customerContext, restaurantContext, driverContext, adminContext].map((context) =>
+    const googlePage = await googleContext.newPage();
+    await googleContext.addInitScript(() => {
+      Object.defineProperty(window, "google", {
+        configurable: true,
+        value: {
+          accounts: {
+            id: {
+              initialize(options) {
+                window.__nibbleGoogleCredentialCallback = options.callback;
+                window.__nibbleGoogleErrorCallback = options.error_callback;
+              },
+              renderButton(container) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.dataset.testid = "google-provider-test-button";
+                button.textContent = "Continue with Google";
+                button.addEventListener("click", () =>
+                  window.__nibbleGoogleCredentialCallback?.({ credential: "e2e-google-login" })
+                );
+                container.append(button);
+              }
+            }
+          }
+        }
+      });
+    });
+    await Promise.all([customerContext, restaurantContext, driverContext, adminContext, googleContext].map((context) =>
       context.route("https://accounts.google.com/**", (route) =>
         route.fulfill({ status: 200, contentType: "application/javascript", body: "" })
       )
     ));
     await captureConsole(adminPage, "Admin");
+    await captureConsole(googlePage, "Customer Google Auth");
     await driverContext.addInitScript(() => {
       const coords = { latitude: 30.5165, longitude: 76.6592, accuracy: 10 };
       Object.defineProperty(navigator, "geolocation", {
@@ -240,21 +278,17 @@ async function run() {
     // -------------------------------------------------------------------------
     // 3. Sign in as the verified demo partner (Operations Portal)
     // -------------------------------------------------------------------------
-    logStep("3. Sign in and set up the demo Delivery Partner");
+    logStep("3. Sign in and set up the isolated E2E Delivery Partner");
     await driverPage.goto(OPERATIONS_URL);
     await driverPage.waitForSelector(".auth-card");
     await driverPage.click('.role-picker button:has-text("Delivery partner")');
     await driverPage.click('.auth-tabs button:has-text("Sign in")');
-    const credentialsText = (await readFile(new URL("../../demo-credentials.txt", import.meta.url), "utf8")).replace(/\r/g, "");
-    const driverCredentials = credentialsText.match(/Delivery partner\nEmail: ([^\n]+)\nPassword: ([^\n]+)/);
-    if (!driverCredentials) throw new Error("Seeded demo partner credentials were not found.");
-    const [, driverEmail, driverPassword] = driverCredentials;
     await driverPage.fill('input[placeholder="Work email"]', driverEmail);
     await driverPage.fill('input[placeholder="Password (8+ characters)"]', driverPassword);
     await driverPage.click('.auth-card button.primary');
     await driverPage.waitForSelector('.driver-workspace', { timeout: 10000 });
     driverSignedIn = true;
-    recordPass("Verified demo delivery partner signed in and dashboard loaded");
+    recordPass("Isolated verified delivery partner signed in and dashboard loaded");
 
     // Go online
     await driverPage.click('.online-toggle');
@@ -285,6 +319,15 @@ async function run() {
 
     await customerPage.waitForSelector('.nav a[href="/profile"]', { timeout: 10000 });
     recordPass("Customer registered and logged in successfully");
+
+    await customerPage.click('.nav nav button:has-text("Log out")');
+    await customerPage.waitForSelector('.nav nav button:has-text("Log in")');
+    await customerPage.click('.nav nav button:has-text("Log in")');
+    await customerPage.fill('input[placeholder="Email address"]', customerEmail);
+    await customerPage.fill('input[placeholder*="Password"]', "CustomerPass123!");
+    await customerPage.click('.auth-card button.primary-button');
+    await customerPage.waitForSelector('.nav a[href="/profile"]', { timeout: 10000 });
+    recordPass("Customer email/password login restored the authenticated session");
 
     // Browse and search
     await customerPage.goto(CUSTOMER_URL);
@@ -550,10 +593,18 @@ async function run() {
     assert.equal(standardOrderResponse.status(), 201);
     const standardOrderData = await standardOrderResponse.json();
     const standardOrderId = standardOrderData.order._id;
+    const customerCookie = (await customerContext.cookies("http://localhost:5000"))
+      .map(({ name, value }) => `${name}=${value}`)
+      .join("; ");
+    assert.ok(customerCookie, "Customer session cookie is available for API verification");
     const paymentOrderResponse = await customerContext.request.post(`${API_URL}/orders/${standardOrderId}/payment`, {
-      headers: { "X-App-Role": "customer" }
+      headers: { "X-App-Role": "customer", Cookie: customerCookie }
     });
-    assert.equal(paymentOrderResponse.status(), 200, "Razorpay sandbox order is created");
+    assert.equal(
+      paymentOrderResponse.status(),
+      200,
+      `Razorpay sandbox order is created: ${await paymentOrderResponse.text()}`
+    );
     const paymentOrderData = await paymentOrderResponse.json();
     const paymentId = `pay_e2e_${suffix}`;
     const validSignature = crypto.createHmac("sha256", razorpaySecret)
@@ -727,6 +778,68 @@ async function run() {
     assert.match(await approvedPartnerRow.textContent(), /verified/);
     recordPass("Account list reflects partner verification status");
 
+    // -------------------------------------------------------------------------
+    // 10. Customer Google login and registration UI
+    // -------------------------------------------------------------------------
+    logStep("10. Customer Google sign-in and registration UI");
+    const googleRequestBodies = [];
+    const corsHeaders = {
+      "access-control-allow-origin": CUSTOMER_URL,
+      "access-control-allow-credentials": "true",
+      "access-control-allow-headers": "content-type,x-app-role",
+      "access-control-allow-methods": "GET,POST,OPTIONS"
+    };
+    await googleContext.route("**/api/auth/google", async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: corsHeaders });
+        return;
+      }
+      const body = route.request().postDataJSON();
+      googleRequestBodies.push(body);
+      const user = {
+        _id: `google-e2e-user-${googleRequestBodies.length}`,
+        name: "Google E2E Customer",
+        email: body.credential === "e2e-google-login" ? "google-login@example.test" : "google-signup@example.test",
+        role: "customer"
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: {
+          ...corsHeaders,
+          "set-cookie": `food_delivery_token=e2e-session-${googleRequestBodies.length}; Path=/; HttpOnly; SameSite=Lax`
+        },
+        body: JSON.stringify({ success: true, user })
+      });
+    });
+
+    await googlePage.goto(`${CUSTOMER_URL}/auth`);
+    await googlePage.waitForSelector('.google-login button[data-testid="google-provider-test-button"]');
+    await googlePage.evaluate(() => window.__nibbleGoogleErrorCallback?.({ type: "popup_closed" }));
+    await googlePage.waitForSelector('.auth-error:has-text("cancelled")');
+    recordPass("Google OAuth cancellation displays a clear retry message");
+    await googlePage.locator('.google-login button[data-testid="google-provider-test-button"]').click();
+    await googlePage.waitForURL(`${CUSTOMER_URL}/`);
+    assert.equal(googleRequestBodies.length, 1);
+    assert.deepEqual(googleRequestBodies[0], { credential: "e2e-google-login", role: "customer" });
+    assert.ok((await googleContext.cookies("http://localhost:5000")).some((cookie) =>
+      cookie.name === "food_delivery_token" && cookie.httpOnly
+    ));
+    recordPass("Google login sends its credential to the existing auth endpoint and accepts the session cookie");
+
+    await googlePage.goto(`${CUSTOMER_URL}/auth`);
+    await googlePage.waitForSelector(".auth-card");
+    await googlePage.click('.switch-auth:has-text("Create an account")');
+    await googlePage.waitForSelector('input[placeholder="Your name"]');
+    await googlePage.evaluate(() => {
+      window.__nibbleGoogleCredentialCallback?.({ credential: "e2e-google-signup" });
+      window.__nibbleGoogleCredentialCallback?.({ credential: "e2e-google-signup-duplicate" });
+    });
+    await googlePage.waitForURL(`${CUSTOMER_URL}/`);
+    assert.equal(googleRequestBodies.length, 2, "duplicate Google callbacks should produce only one request");
+    assert.deepEqual(googleRequestBodies[1], { credential: "e2e-google-signup", role: "customer" });
+    recordPass("Google sign-up uses the same auth endpoint and prevents duplicate callback submissions");
+
   } catch (err) {
     recordFail("Unexpected test failure during execution", err);
     for (const [page, label] of [[customerPage, "customer-failure"], [restaurantPage, "restaurant-failure"], [driverPage, "partner-failure"], [adminPage, "admin-failure"]]) {
@@ -751,7 +864,7 @@ async function run() {
     await browser.close();
     if (adminFixturesCreated) {
       try {
-        await removeAdminFixtures(adminEmail, pendingPartnerEmail);
+        await removeAdminFixtures(adminEmail, pendingPartnerEmail, driverEmail);
       } catch (error) {
         recordFail("Temporary administrator test data cleanup failed", error);
       }

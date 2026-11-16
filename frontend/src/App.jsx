@@ -56,7 +56,7 @@ export default function App() {
         <Suspense fallback={<div className="page-loading">Loading page...</div>}>
           <Routes>
             <Route path="/" element={<Home onToast={setToast} />} />
-            <Route path="/auth" element={<Auth onToast={setToast} />} />
+            <Route path="/auth" element={<Auth />} />
             <Route path="/profile" element={<Protected><Profile onToast={setToast} /></Protected>} />
             <Route path="/favorites" element={<RestaurantDirectory mode="favorites" onToast={setToast} />} />
             <Route path="/restaurants" element={<RestaurantDirectory onToast={setToast} />} />

@@ -9,6 +9,7 @@ process.env.NODE_ENV = "test";
 process.env.MONGO_URI = "mongodb://127.0.0.1:27017/nibble_integration_test";
 process.env.JWT_SECRET = "integration-test-secret-with-at-least-thirty-two-characters";
 process.env.ENABLE_TEST_PAYMENTS = "true";
+process.env.GOOGLE_CLIENT_ID = "integration-google-client-id.apps.googleusercontent.com";
 
 test("real MongoDB API flow covers checkout, delivery, payment, and socket events", async () => {
   const [{ createApp }, { connectDatabase }, mongoose, { User, Restaurant, MenuItem, Cart, Order, PartnerLocation, Notification }, { configureSocket }, { createToken, hashPassword }] = await Promise.all([
@@ -82,6 +83,42 @@ test("real MongoDB API flow covers checkout, delivery, payment, and socket event
     });
     assert.equal(adminLogin.status, 200, JSON.stringify(adminLogin.body));
     assert.equal(adminLogin.body.user.passwordHash, undefined);
+
+    const googleEmail = `google-${suffix}@example.test`;
+    const googleProfile = {
+      name: "Google Integration Customer",
+      email: googleEmail,
+      email_verified: true,
+      aud: process.env.GOOGLE_CLIENT_ID,
+      sub: `google-sub-${suffix}`
+    };
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = async (input, options) => {
+        const url = typeof input === "string" ? input : input.url;
+        if (url.startsWith("https://oauth2.googleapis.com/tokeninfo?id_token=")) {
+          return new Response(JSON.stringify(googleProfile), {
+            status: 200,
+            headers: { "content-type": "application/json" }
+          });
+        }
+        return originalFetch(input, options);
+      };
+      const googleSignUp = await request(app).post("/api/auth/google")
+        .send({ credential: "integration-google-id-token", role: "customer" });
+      assert.equal(googleSignUp.status, 200, JSON.stringify(googleSignUp.body));
+      assert.equal(googleSignUp.body.user.email, googleEmail);
+      assert.equal(googleSignUp.body.user.passwordHash, undefined);
+      assert.match(googleSignUp.headers["set-cookie"].join(";"), /HttpOnly/i);
+
+      const googleLogin = await request(app).post("/api/auth/google")
+        .send({ credential: "integration-google-id-token", role: "customer" });
+      assert.equal(googleLogin.status, 200, JSON.stringify(googleLogin.body));
+      assert.equal(googleLogin.body.user._id, googleSignUp.body.user._id);
+      assert.equal(await User.countDocuments({ email: googleEmail, role: "customer" }), 1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
 
     const restaurantRegistration = await restaurantOwner.post("/api/auth/register").send({
       name: "Integration Kitchen",
