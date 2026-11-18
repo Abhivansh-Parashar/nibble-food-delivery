@@ -56,6 +56,10 @@ function Auth({ onUser }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const googleButton = useRef(null);
+  const roleRef = useRef(role);
+  const onUserRef = useRef(onUser);
+  roleRef.current = role;
+  onUserRef.current = onUser;
   const [googleClientId, setGoogleClientId] = useState("");
   const [googleConfigLoading, setGoogleConfigLoading] = useState(true);
   useEffect(() => {
@@ -88,8 +92,8 @@ function Auth({ onUser }) {
           setBusy(true);
           setError("");
           try {
-            const { data } = await api.post("/auth/google", { credential, role });
-            onUser(data.user);
+            const { data } = await api.post("/auth/google", { credential, role: roleRef.current });
+            onUserRef.current(data.user);
           } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
         }
       });
@@ -99,7 +103,7 @@ function Auth({ onUser }) {
     if (renderGoogle()) return undefined;
     const timer = window.setInterval(() => { if (renderGoogle()) window.clearInterval(timer); }, 250);
     return () => window.clearInterval(timer);
-  }, [googleClientId, onUser, role]);
+  }, [googleClientId]);
   const submit = async (event) => {
     event.preventDefault(); setBusy(true); setError("");
     try {
