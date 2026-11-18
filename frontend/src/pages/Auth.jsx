@@ -14,7 +14,31 @@ export default function Auth() {
   const [errorMessage, setErrorMessage] = useState("");
   const googleButton = useRef(null);
   const busyRef = useRef(false);
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const [googleClientId, setGoogleClientId] = useState("");
+  const [googleConfigLoading, setGoogleConfigLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get("/auth/google/config")
+      .then(({ data }) => {
+        if (!cancelled) setGoogleClientId(data.clientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || "");
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGoogleClientId(import.meta.env.VITE_GOOGLE_CLIENT_ID || "");
+          if (!import.meta.env.VITE_GOOGLE_CLIENT_ID) {
+            setErrorMessage("Google sign-in is temporarily unavailable.");
+          }
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setGoogleConfigLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const completeSignIn = useCallback((user) => {
     dispatch(setUser(user));
@@ -153,13 +177,27 @@ export default function Auth() {
             {busy ? "One sec..." : mode === "login" ? "Log me in →" : "Create my account →"}
           </button>
         </form>
-        {googleClientId && (
-          <div className="google-login" aria-busy={busy}>
-            <span>or continue with</span>
-            <div ref={googleButton} />
-            {busy && <span className="auth-loading" role="status">Signing you in...</span>}
+        <div className="google-login" aria-busy={busy || googleConfigLoading}>
+          <span>or continue with</span>
+          <div ref={googleButton}>
+            <button
+              type="button"
+              className="google-fallback"
+              disabled={busy}
+              onClick={() => setErrorMessage(
+                googleConfigLoading
+                  ? "Google sign-in is still loading. Please try again."
+                  : googleClientId
+                    ? "Google sign-in could not load. Check your connection and try again."
+                    : "Google sign-in is temporarily unavailable."
+              )}
+            >
+              <span className="google-mark" aria-hidden="true">G</span>
+              Continue with Google
+            </button>
           </div>
-        )}
+          {busy && <span className="auth-loading" role="status">Signing you in...</span>}
+        </div>
         {errorMessage && <p className="auth-error" role="alert">{errorMessage}</p>}
         <button className="switch-auth" onClick={switchMode} disabled={busy}>
           {mode === "login" ? "New here? Create an account" : "Already have an account? Log in"}

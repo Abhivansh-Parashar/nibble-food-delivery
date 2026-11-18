@@ -74,7 +74,7 @@ Copy-Item .env.example .env
 Set-Location ..
 ```
 
-Configure the root `.env` with a MongoDB connection string and a private JWT secret of at least 32 characters. The committed `.env.example` files contain placeholders/local development values only. Frontend configuration uses `VITE_API_URL` and `VITE_SOCKET_URL`; the optional Google client ID is `VITE_GOOGLE_CLIENT_ID`. Add Razorpay credentials only if you intend to use provider payments. Never put secrets in frontend `VITE_` variables because those are embedded in browser builds.
+Configure the root `.env` with a MongoDB connection string and a private JWT secret of at least 32 characters. The committed `.env.example` files contain placeholders/local development values only. Frontend configuration uses `VITE_API_URL` and `VITE_SOCKET_URL`. Google sign-in reads the public client ID from the API at runtime; `VITE_GOOGLE_CLIENT_ID` is only a fallback for local development. Add Razorpay credentials only if you intend to use provider payments. Never put private secrets in frontend `VITE_` variables because they are embedded in browser builds.
 
 The root `.env.example` includes a local MongoDB URI for development. For a remote database, replace it with an authorized connection string and never commit that value.
 
@@ -169,9 +169,9 @@ Browser requests send credentials (`withCredentials: true`) because authenticati
 Deployment configuration is prepared for one Render API service and two Vercel static sites. Connect a Git repository before importing these configurations:
 
 1. Create a MongoDB Atlas database and allow network access only from the backend's required outbound addresses (or a narrowly scoped temporary rule during setup). Keep its URI in Render's secret environment settings.
-2. Deploy the API from the repository root using `render.yaml`. Set `MONGO_URI`, `CLIENT_URL`, and `OPERATIONS_URL` to the Atlas URI and exact customer/operations HTTPS origins. Render generates `JWT_SECRET`; keep it stable across API restarts. Add optional Razorpay keys only when enabled, and use the same Google client ID for `GOOGLE_CLIENT_ID` and the frontends' `VITE_GOOGLE_CLIENT_ID`.
-3. Create two Vercel projects, with root directories `frontend` and `operations`. For both projects set `VITE_API_URL` to the Render API origin followed by `/api`, and `VITE_SOCKET_URL` to the Render API origin without `/api`. Set `VITE_GOOGLE_CLIENT_ID` only when Google sign-in is configured.
-4. Update the Render CORS origins (`CLIENT_URL`, `OPERATIONS_URL`) to exactly match the assigned Vercel HTTPS origins. Rebuild both Vercel sites after changing build-time variables.
+2. Deploy the API from the repository root using `render.yaml`. Set `MONGO_URI`, `CLIENT_URL`, and `OPERATIONS_URL` to the Atlas URI and exact customer/operations HTTPS origins. Render generates `JWT_SECRET`; keep it stable across API restarts. Add optional Razorpay keys only when enabled. Set `GOOGLE_CLIENT_ID` on the API when Google sign-in is configured; the API exposes this public client ID through its Google auth config endpoint.
+3. Create two Vercel projects, with root directories `frontend` and `operations`. For both projects set `VITE_API_URL` to the Render API origin followed by `/api`, and `VITE_SOCKET_URL` to the Render API origin without `/api`. `VITE_GOOGLE_CLIENT_ID` is optional because the frontends retrieve the client ID from the API at runtime.
+4. Update the Render CORS origins (`CLIENT_URL`, `OPERATIONS_URL`) to exactly match the assigned Vercel HTTPS origins. Add both deployed HTTPS origins to the authorized JavaScript origins for the Google OAuth client.
 5. Confirm the API `/health` endpoint, customer and operations sign-in, MongoDB persistence, Socket.IO updates, and Razorpay test-mode flow before switching any payment credentials to live mode.
 
 Vercel builds fail early if `VITE_API_URL` is missing or points at localhost. Set it to the Render API's HTTPS origin plus `/api`; `VITE_SOCKET_URL` may be set to the API's HTTPS origin, or is derived from `VITE_API_URL`. Backend production startup requires explicit HTTPS values for `CLIENT_URL` and `OPERATIONS_URL`.

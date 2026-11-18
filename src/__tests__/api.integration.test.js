@@ -92,6 +92,10 @@ test("real MongoDB API flow covers checkout, delivery, payment, and socket event
       aud: process.env.GOOGLE_CLIENT_ID,
       sub: `google-sub-${suffix}`
     };
+    const googleConfig = await request(app).get("/api/auth/google/config");
+    assert.equal(googleConfig.status, 200);
+    assert.equal(googleConfig.body.clientId, process.env.GOOGLE_CLIENT_ID);
+
     const originalFetch = globalThis.fetch;
     try {
       globalThis.fetch = async (input, options) => {

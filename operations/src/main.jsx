@@ -56,13 +56,34 @@ function Auth({ onUser }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const googleButton = useRef(null);
+  const [googleClientId, setGoogleClientId] = useState("");
+  const [googleConfigLoading, setGoogleConfigLoading] = useState(true);
   useEffect(() => {
-    if (!import.meta.env.VITE_GOOGLE_CLIENT_ID) return undefined;
+    let cancelled = false;
+    api.get("/auth/google/config")
+      .then(({ data }) => {
+        if (!cancelled) setGoogleClientId(data.clientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || "");
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGoogleClientId(import.meta.env.VITE_GOOGLE_CLIENT_ID || "");
+          if (!import.meta.env.VITE_GOOGLE_CLIENT_ID) {
+            setError("Google sign-in is temporarily unavailable.");
+          }
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setGoogleConfigLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
+  useEffect(() => {
+    if (!googleClientId) return undefined;
     const renderGoogle = () => {
       if (!window.google || !googleButton.current) return false;
       googleButton.current.replaceChildren();
       window.google.accounts.id.initialize({
-        client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+        client_id: googleClientId,
         callback: async ({ credential }) => {
           setBusy(true);
           setError("");
@@ -78,7 +99,7 @@ function Auth({ onUser }) {
     if (renderGoogle()) return undefined;
     const timer = window.setInterval(() => { if (renderGoogle()) window.clearInterval(timer); }, 250);
     return () => window.clearInterval(timer);
-  }, [onUser, role]);
+  }, [googleClientId, onUser, role]);
   const submit = async (event) => {
     event.preventDefault(); setBusy(true); setError("");
     try {
@@ -107,8 +128,21 @@ function Auth({ onUser }) {
         {error && <div className="error">{error}</div>}
         <button className="primary" disabled={busy}>{busy ? "Opening workspace..." : mode === "login" ? "Open workspace →" : "Create workspace →"}</button>
       </form>
-      {role !== "admin" && import.meta.env.VITE_GOOGLE_CLIENT_ID && <div className="google-login"><span>or continue with</span><div ref={googleButton} /></div>}
-      <p className="legal">Google sign-in uses a verified Google identity token. Configure the same client ID as <code>GOOGLE_CLIENT_ID</code> on the API and <code>VITE_GOOGLE_CLIENT_ID</code> for this app.</p>
+      {role !== "admin" && <div className="google-login" aria-busy={busy || googleConfigLoading}>
+        <span>or continue with</span>
+        <div ref={googleButton}>
+          <button type="button" className="google-fallback" disabled={busy} onClick={() => setError(
+            googleConfigLoading
+              ? "Google sign-in is still loading. Please try again."
+              : googleClientId
+                ? "Google sign-in could not load. Check your connection and try again."
+                : "Google sign-in is temporarily unavailable."
+          )}>
+            <span className="google-mark" aria-hidden="true">G</span>
+            Continue with Google
+          </button>
+        </div>
+      </div>}
     </section>
   </main>;
 }

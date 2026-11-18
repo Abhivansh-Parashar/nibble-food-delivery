@@ -30,3 +30,4 @@
 .admin-role{text-transform:capitalize;color:var(--muted);font-size:11px}
 .admin-actions{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end}
 @media(max-width:680px){.admin-data-row{grid-template-columns:1fr auto;gap:8px}.admin-data-row>.admin-actions{grid-column:1/-1;justify-content:flex-start}.admin-data-row>strong{justify-self:start}}
+.google-login[aria-busy="true"]>div{pointer-events:none;opacity:.65}.google-fallback{display:flex;align-items:center;justify-content:center;gap:12px;width:min(100%,420px);min-height:42px;padding:0 16px;border:1px solid #dadce0;border-radius:4px;background:#fff;color:#3c4043;font:500 14px Arial,sans-serif;cursor:pointer}.google-fallback:hover{background:#f8faff;border-color:#c5d2ec}.google-fallback:disabled{cursor:default}.google-mark{color:#4285f4;font:700 19px Arial,sans-serif}

@@ -36,6 +36,11 @@ const address = z.object({
   coords: z.object({ type: z.literal("Point"), coordinates: z.array(z.number()).length(2) })
 });
 
+router.get("/google/config", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ success: true, clientId: env.GOOGLE_CLIENT_ID || null });
+});
+
 router.post("/register", authLimiter, validate(credentials), asyncHandler(async (req, res) => {
   const { name, email, password, phone, role } = req.body;
   const normalizedEmail = email.toLowerCase().trim();

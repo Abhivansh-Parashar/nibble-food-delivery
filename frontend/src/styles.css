@@ -17,6 +17,10 @@
 .cancel-note{background:#fff0ee;color:#b55445;padding:11px 13px;border-radius:8px;font-size:12px;margin:16px 0 0;line-height:1.4}
 .google-login[aria-busy="true"]>div{pointer-events:none;opacity:.65}
 .google-login .auth-loading{font-size:12px;color:var(--muted)}
+.google-fallback{display:flex;align-items:center;justify-content:center;gap:12px;width:min(100%,400px);min-height:42px;padding:0 16px;border:1px solid #dadce0;border-radius:4px;background:#fff;color:#3c4043;font:500 14px Arial,sans-serif;cursor:pointer}
+.google-fallback:hover{background:#f8faff;border-color:#c5d2ec}
+.google-fallback:disabled{cursor:default}
+.google-mark{color:#4285f4;font:700 19px Arial,sans-serif}
 .auth-error{margin:14px 0 0;padding:11px 13px;border-radius:9px;background:#fff0ee;color:#a54a3b;font-size:12px;line-height:1.5}
 .switch-auth:disabled{opacity:.6;cursor:default}
 
