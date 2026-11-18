@@ -19,9 +19,10 @@ const money = (value) => `₹${Math.round(value || 0).toLocaleString("en-IN")}`;
 const ownerStatuses = ["placed", "accepted", "preparing", "ready_for_pickup"];
 const nextStatus = { placed: "accepted", accepted: "preparing", preparing: "ready_for_pickup" };
 const riderStatuses = { ready_for_pickup: "picked_up", picked_up: "out_for_delivery", out_for_delivery: "delivered" };
-const ownerStatusOptions = {
-  placed: ["accepted", "rejected"],
-  accepted: ["preparing"],
+const ownerStatusOptions = ["accepted", "preparing", "ready_for_pickup", "rejected"];
+const allowedOwnerStatusOptions = {
+  placed: ["accepted", "preparing", "ready_for_pickup", "rejected"],
+  accepted: ["preparing", "ready_for_pickup"],
   preparing: ["ready_for_pickup"]
 };
 
@@ -127,7 +128,7 @@ function Auth({ onUser }) {
       <form onSubmit={submit}>
         {mode === "register" && <input required placeholder="Full name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
         <input required type="email" placeholder="Work email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        {mode === "register" && <input placeholder="Phone number" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />}
+        {mode === "register" && <input required type="tel" inputMode="tel" minLength="10" maxLength="20" placeholder="Phone number" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />}
         <input required minLength="8" type="password" placeholder="Password (8+ characters)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
         {error && <div className="error">{error}</div>}
         <button className="primary" disabled={busy}>{busy ? "Opening workspace..." : mode === "login" ? "Open workspace →" : "Create workspace →"}</button>
@@ -225,7 +226,7 @@ function OwnerAccount({ user, onSaved, onMessage }) {
     <div className="panel-head"><div><p className="eyebrow">ACCOUNT MANAGEMENT</p><h3>Owner profile</h3></div><button className="primary small" disabled={saving}>{saving ? "Saving..." : "Save details"}</button></div>
     <label>Full name<input required minLength="2" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
     <label>Email address<input value={user.email} disabled /></label>
-    <label>Phone number<input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="Optional" /></label>
+    <label>Phone number<input required type="tel" inputMode="tel" minLength="10" maxLength="20" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>
     <p className="muted">Your email is used for sign-in and cannot be changed here.</p>
   </form>;
 }
@@ -294,8 +295,8 @@ function OwnerApp({ user, onUser }) {
 }
 
 function OwnerOrderRow({ order, onStatusChange }) {
-  const options = ownerStatusOptions[order.status] || [];
-  return <div className="order-row"><div className="order-id"><b>#{order.orderNumber}</b><small>{new Date(order.createdAt).toLocaleString()} · {order.items?.length || 0} items</small></div><div><span className={`status ${order.status}`}>{order.status.replaceAll("_", " ")}</span><small>{order.address?.line1 || "Customer delivery"}</small></div><strong>{money(order.amountBreakup?.grandTotal)}</strong>{options.length > 0 && <select className="status-select" value="" onChange={(event) => event.target.value && onStatusChange(order._id, event.target.value)}><option value="">Change status</option>{options.map((status) => <option value={status} key={status}>{status.replaceAll("_", " ")}</option>)}</select>}</div>;
+  const allowed = allowedOwnerStatusOptions[order.status] || [];
+  return <div className="order-row"><div className="order-id"><b>#{order.orderNumber}</b><small>{new Date(order.createdAt).toLocaleString()} · {order.items?.length || 0} items</small></div><div><span className={`status ${order.status}`}>{order.status.replaceAll("_", " ")}</span><small>{order.address?.line1 || "Customer delivery"}</small>{order.customerId?.phone && <a className="customer-phone" href={`tel:${order.customerId.phone}`}>Call customer · {order.customerId.phone}</a>}</div><strong>{money(order.amountBreakup?.grandTotal)}</strong>{allowed.length > 0 && <select className="status-select" aria-label={`Change status for order ${order.orderNumber}`} value="" onChange={(event) => event.target.value && onStatusChange(order._id, event.target.value)}><option value="">Change status</option>{ownerStatusOptions.map((status) => <option value={status} key={status} disabled={!allowed.includes(status)}>{status.replaceAll("_", " ")}</option>)}</select>}</div>;
 }
 
 function OrderRow({ order, action, actionLabel }) { return <div className="order-row"><div className="order-id"><b>#{order.orderNumber}</b><small>{new Date(order.createdAt).toLocaleString()} · {order.items?.length || 0} items</small></div><div><span className={`status ${order.status}`}>{order.status.replaceAll("_", " ")}</span><small>{order.restaurantId?.name || order.address?.line1 || "Delivery order"}</small></div><strong>{money(order.amountBreakup?.grandTotal)}</strong>{action && <button className="outline" onClick={action}>{actionLabel}</button>}</div>; }
@@ -335,7 +336,8 @@ function PartnerApp({ user }) {
   const [tab, setTab] = useState("home");
   const [data, setData] = useState({ active: [], available: [], history: [], earnings: {}, performance: {}, profile: {}, location: null });
   const [message, setMessage] = useState("");
-  const load = async () => { try { const { data: result } = await api.get("/partners/work"); setData(result); result.notifications?.filter((item) => !item.readAt).slice(0, 3).forEach((item) => { if ("Notification" in window && window.Notification.permission === "granted") new window.Notification(item.title, { body: item.message }); }); } catch (e) { setMessage(errorText(e)); } };
+  const loadRequest = useRef(0);
+  const load = async () => { const requestId = ++loadRequest.current; try { const { data: result } = await api.get("/partners/work"); if (requestId !== loadRequest.current) return; setData(result); result.notifications?.filter((item) => !item.readAt).slice(0, 3).forEach((item) => { if ("Notification" in window && window.Notification.permission === "granted") new window.Notification(item.title, { body: item.message }); }); } catch (e) { if (requestId === loadRequest.current) setMessage(errorText(e)); } };
   useEffect(() => { load(); }, []);
   useEffect(() => {
     const socket = io(socketUrl, {
@@ -364,6 +366,14 @@ function PartnerApp({ user }) {
     if (status === "delivered" && !deliveryCode) return;
     try {
       await api.patch(`/orders/${order._id}/status`, { status, ...(deliveryCode ? { deliveryCode } : {}) });
+      setData((current) => ({
+        ...current,
+        active: current.active.map((item) => item._id === order._id ? { ...item, status } : item)
+          .filter((item) => status !== "delivered" || item._id !== order._id),
+        history: status === "delivered"
+          ? [{ ...order, status }, ...current.history.filter((item) => item._id !== order._id)]
+          : current.history
+      }));
       await load();
       setMessage(status === "delivered" ? "Delivery verified and completed." : "Order status updated.");
     } catch (e) { setMessage(errorText(e)); }
@@ -379,7 +389,7 @@ function PartnerApp({ user }) {
     }, () => {}, { enableHighAccuracy: true, maximumAge: 10000 });
     return () => navigator.geolocation.clearWatch(watch);
   }, [online]);
-  return <div className="workspace driver-workspace"><aside><p className="side-label">NIBBLE DRIVER</p>{[["home", "⌂", "Today"], ["orders", "◷", "My deliveries"], ["earnings", "₹", "Earnings"], ["profile", "◎", "Profile"], ["support", "?", "Support"]].map(([id, icon, label]) => <button key={id} className={tab === id ? "current" : ""} onClick={() => setTab(id)}><b>{icon}</b>{label}</button>)}<div className="safety-card"><b>Stay connected</b><p>Enable browser alerts for new requests.</p><button onClick={enableNotifications}>Enable notifications</button><button className="sos" onClick={() => setMessage("If you are in immediate danger, call local emergency services first.")}>SOS guidance</button></div></aside><section className="content"><div className="page-title"><div><p className="eyebrow">DRIVER CONTROL CENTER</p><h2>{tab === "home" ? "Your shift, at a glance." : tab[0].toUpperCase() + tab.slice(1)}</h2></div><div className="shift-actions"><button className={online ? "online-toggle online" : "online-toggle"} onClick={() => shift(online ? "end" : "start")}><i />{online ? "End shift" : "Go online"}</button>{online && <button className="outline" onClick={() => shift("pause")}>Pause</button>}</div></div>{message && <div className="notice">{message}<button onClick={() => setMessage("")}>×</button></div>}{tab === "profile" && <DriverProfile profile={data.profile} onSaved={load} onMessage={setMessage} />}{tab !== "profile" && <><div className="driver-hero"><div><p className="eyebrow">OPERATIONAL STATUS</p><h3>{online ? "You’re live. Let’s move." : "You’re offline."}</h3><p className="muted">{online ? "New delivery requests will appear here. Share your location when you start moving." : "Go online when you’re ready. You won’t receive requests while offline."}</p></div><button className="primary" onClick={shareLocation}>⌖ Share live location</button></div><div className="stats"><Stat label="COMPLETED DELIVERIES" value={data.earnings?.deliveries || 0} note="Lifetime" /><Stat label="EARNINGS" value={money(data.earnings?.total)} note="Delivery fees" /><Stat label="ACCEPTANCE RATE" value={`${data.performance?.accepted ? Math.round((data.performance.delivered / data.performance.accepted) * 100) : 0}%`} note="Based on delivery history" /><Stat label="ACTIVE ORDERS" value={data.active?.length || 0} note="In progress" /></div>{tab === "home" && <div className="driver-columns"><div className="panel"><div className="panel-head"><h3>Available requests <small>{data.available?.length || 0}</small></h3><button onClick={load}>↻ Refresh</button></div>{data.available?.map((o) => <div className="request-card" key={o._id}><div><span className="priority">NEW REQUEST</span><h4>#{o.orderNumber}</h4><b>{o.restaurantId?.name}</b><p>Pickup: {o.restaurantId?.address}</p><small>Estimated payout {money(o.amountBreakup?.deliveryFee)} · Priority standard</small></div><div className="request-actions"><button className="outline" onClick={() => reject(o._id)}>Decline</button><button className="primary small" onClick={() => claim(o._id)}>Accept delivery</button></div></div>)}{!data.available?.length && <Empty text="No requests yet. Stay online for new delivery opportunities." />}</div>  <div className="panel"><div className="panel-head"><h3>Active deliveries</h3><button onClick={load}>↻</button></div>{data.active?.map((o) => <DriverOrderCard key={o._id} order={o} onAdvance={(code) => advance(o, code)} onCheckpoint={checkpoint} courier={data.location?.coords?.coordinates} />)}{!data.active?.length && <Empty text="Accept a request to see your delivery checklist." />}</div></div>  }{tab === "orders" && <div className="panel">{data.history?.map((o) => <OrderRow key={o._id} order={o} />)}{!data.history?.length && <Empty text="Your completed delivery history will appear here." />}</div>}{tab === "support" && <SupportPanel onMessage={setMessage} />}{tab === "earnings" && <div className="grid-two"><div className="panel"><h3>Settlement overview</h3><div className="big-number">{money(data.earnings?.total)}</div><p className="muted">Lifetime delivery earnings. Bank settlement details are in your profile.</p></div><div className="panel"><h3>Performance</h3><p className="muted">Completed: {data.performance?.delivered || 0}<br />Accepted: {data.performance?.accepted || 0}<br />Distance tracked: {Math.round((data.performance?.distance || 0) / 1000)} km</p></div></div>}</>}</section></div>;
+  return <div className="workspace driver-workspace"><aside><p className="side-label">NIBBLE DRIVER</p>{[["home", "⌂", "Today"], ["orders", "◷", "My deliveries"], ["earnings", "₹", "Earnings"], ["profile", "◎", "Profile"], ["support", "?", "Support"]].map(([id, icon, label]) => <button key={id} className={tab === id ? "current" : ""} onClick={() => setTab(id)}><b>{icon}</b>{label}</button>)}<div className="safety-card"><b>Stay connected</b><p>Enable browser alerts for new requests.</p><button onClick={enableNotifications}>Enable notifications</button><button className="sos" onClick={() => setMessage("If you are in immediate danger, call local emergency services first.")}>SOS guidance</button></div></aside><section className="content"><div className="page-title"><div><p className="eyebrow">DRIVER CONTROL CENTER</p><h2>{tab === "home" ? "Your shift, at a glance." : tab[0].toUpperCase() + tab.slice(1)}</h2></div><div className="shift-actions"><button className={online ? "online-toggle online" : "online-toggle"} onClick={() => shift(online ? "end" : "start")}><i />{online ? "End shift" : "Go online"}</button>{online && <button className="outline" onClick={() => shift("pause")}>Pause</button>}</div></div>{message && <div className="notice">{message}<button onClick={() => setMessage("")}>×</button></div>}{tab === "profile" && <DriverProfile profile={data.profile} onSaved={load} onMessage={setMessage} />}{tab !== "profile" && <><div className="driver-hero"><div><p className="eyebrow">OPERATIONAL STATUS</p><h3>{online ? "You’re live. Let’s move." : "You’re offline."}</h3><p className="muted">{online ? "New delivery requests will appear here. Share your location when you start moving." : "Go online when you’re ready. You won’t receive requests while offline."}</p></div><button className="primary" onClick={shareLocation}>⌖ Share live location</button></div><div className="stats"><Stat label="COMPLETED DELIVERIES" value={data.earnings?.deliveries || 0} note="Lifetime" /><Stat label="EARNINGS" value={money(data.earnings?.total)} note="Delivery fees" /><Stat label="ACCEPTANCE RATE" value={`${data.performance?.accepted ? Math.round((data.performance.delivered / data.performance.accepted) * 100) : 0}%`} note="Based on delivery history" /><Stat label="ACTIVE ORDERS" value={data.active?.length || 0} note="In progress" /></div>{tab === "home" && <div className="driver-columns"><div className="panel"><div className="panel-head"><h3>Available requests <small>{data.available?.length || 0}</small></h3><button onClick={load}>↻ Refresh</button></div>{data.available?.map((o) => <div className="request-card" key={o._id}><div><span className="priority">NEW REQUEST</span><h4>#{o.orderNumber}</h4><b>{o.restaurantId?.name}</b><p>Pickup: {o.restaurantId?.address}</p><small>Estimated payout {money(o.amountBreakup?.deliveryFee)} · Priority standard</small></div><div className="request-actions"><button className="outline" onClick={() => reject(o._id)}>Decline</button><button className="primary small" onClick={() => claim(o._id)}>Accept delivery</button></div></div>)}{!data.available?.length && <Empty text="No requests yet. Stay online for new delivery opportunities." />}</div>  <div className="panel"><div className="panel-head"><h3>Active deliveries</h3><button onClick={load}>↻</button></div>{data.active?.map((o) => <DriverOrderCard key={o._id} order={o} onAdvance={(code) => advance(o, code)} onCheckpoint={checkpoint} courier={data.location?.coords?.coordinates} />)}{!data.active?.length && <Empty text="Accept a request to see your delivery checklist." />}</div></div>  }  {tab === "orders" && <div className="panel"><div className="panel-head"><h3>Completed and past deliveries</h3><button onClick={load}>↻ Refresh</button></div>{data.history?.map((o) => <OrderRow key={o._id} order={o} />)}{!data.history?.length && <Empty text="Your completed delivery history will appear here." />}</div>}{tab === "support" && <SupportPanel onMessage={setMessage} />}{tab === "earnings" && <div className="grid-two"><div className="panel"><h3>Settlement overview</h3><div className="big-number">{money(data.earnings?.total)}</div><p className="muted">Lifetime delivery earnings. Bank settlement details are in your profile.</p></div><div className="panel"><h3>Performance</h3><p className="muted">Completed: {data.performance?.delivered || 0}<br />Accepted: {data.performance?.accepted || 0}<br />Distance tracked: {Math.round((data.performance?.distance || 0) / 1000)} km</p></div></div>}</>}</section></div>;
 }
 
 function AdminApp() {
@@ -439,6 +449,38 @@ function AdminApp() {
   </div>;
 }
 
+function RequiredPhone({ onSaved }) {
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await api.patch("/auth/me", { phone: phone.trim() });
+      onSaved(data.user);
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className="phone-required-overlay">
+    <section className="phone-required-dialog" role="dialog" aria-modal="true" aria-labelledby="operations-phone-title">
+      <p className="eyebrow">ONE QUICK STEP</p>
+      <h2 id="operations-phone-title">Add a phone number</h2>
+      <p className="muted">Keep your restaurant or delivery account reachable for order coordination.</p>
+      <form onSubmit={submit}>
+        <input type="tel" inputMode="tel" required minLength="10" maxLength="20" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Phone number" autoComplete="tel" />
+        {error && <div className="error" role="alert">{error}</div>}
+        <button className="primary" disabled={busy}>{busy ? "Saving..." : "Save phone number"}</button>
+      </form>
+    </section>
+  </div>;
+}
+
 function App() {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
@@ -454,6 +496,9 @@ function App() {
   const logout = async () => { await api.post("/auth/logout"); setUser(null); };
   if (checking) return <div className="loading">Loading operations control room…</div>;
   if (!user) return <Auth onUser={setUser} />;
-  return <Shell user={user} onLogout={logout}>{user.role === "restaurant" ? <OwnerApp user={user} onUser={setUser} /> : user.role === "admin" ? <AdminApp /> : <PartnerApp user={user} />}</Shell>;
+  return <>
+    <Shell user={user} onLogout={logout}>{user.role === "restaurant" ? <OwnerApp user={user} onUser={setUser} /> : user.role === "admin" ? <AdminApp /> : <PartnerApp user={user} />}</Shell>
+    {user.role !== "admin" && !user.phone?.trim() && <RequiredPhone onSaved={setUser} />}
+  </>;
 }
 createRoot(document.getElementById("root")).render(<App />);

@@ -31,11 +31,12 @@ async function createAdminFixtures(adminEmail, adminPassword, partnerEmail, part
   try {
     await User.create([
       { name: "E2E Administrator", email: adminEmail, role: "admin", passwordHash: await hashPassword(adminPassword) },
-      { name: "E2E Pending Partner", email: partnerEmail, role: "partner", passwordHash: await hashPassword(partnerPassword) },
+      { name: "E2E Pending Partner", email: partnerEmail, role: "partner", phone: "+91 9876500003", passwordHash: await hashPassword(partnerPassword) },
       {
         name: "E2E Delivery Partner",
         email: driverEmail,
         role: "partner",
+        phone: "+91 9876500000",
         passwordHash: await hashPassword(driverPassword),
         partnerProfile: { verificationStatus: "verified" }
       }
@@ -161,6 +162,8 @@ async function run() {
     adminPage = await adminContext.newPage();
     const googlePage = await googleContext.newPage();
     await googleContext.addInitScript(() => {
+      localStorage.setItem("nibble:location", "Rajpura");
+      localStorage.setItem("nibble:coordinates", JSON.stringify({ lat: 30.5165, lng: 76.6592 }));
       Object.defineProperty(window, "google", {
         configurable: true,
         value: {
@@ -228,6 +231,7 @@ async function run() {
     const ownerEmail = `e2e_owner_${suffix}@nibble.test`;
     await restaurantPage.fill('input[placeholder="Full name"]', `Chef Gusteau ${suffix}`);
     await restaurantPage.fill('input[placeholder="Work email"]', ownerEmail);
+    await restaurantPage.fill('input[placeholder="Phone number"]', "+91 9876500001");
     await restaurantPage.fill('input[placeholder="Password (8+ characters)"]', "TestPass123!");
     await restaurantPage.click('.auth-card button.primary');
 
@@ -311,10 +315,13 @@ async function run() {
     await customerPage.click('.nav nav button:has-text("Log in")');
     await customerPage.waitForSelector(".auth-card");
     await customerPage.click('.switch-auth:has-text("Create an account")');
+    await customerPage.waitForSelector(".auth-modal-overlay .auth-modal-card");
     const customerEmail = `e2e_cust_${suffix}@nibble.test`;
     await customerPage.fill('input[placeholder="Your name"]', `Abhi Customer ${suffix}`);
+    await customerPage.fill('input[placeholder="Phone number"]', "+91 9876500002");
     await customerPage.fill('input[placeholder="Email address"]', customerEmail);
     await customerPage.fill('input[placeholder*="Password"]', "CustomerPass123!");
+    recordPass("Customer sign-up opens in a popup and requires a phone number");
     await customerPage.click('.auth-card button.primary-button');
 
     await customerPage.waitForSelector('.nav a[href="/profile"]', { timeout: 10000 });
@@ -421,7 +428,12 @@ async function run() {
     // Check Restaurant Dashboard: Order must appear live
     await restaurantPage.click('aside button:has-text("Orders")');
     await restaurantPage.waitForSelector('.order-row:has-text("Hostel 7, Room 304")', { timeout: 10000 });
-    recordPass("Restaurant orders queue received new order in real-time");
+    await restaurantPage.waitForSelector('a.customer-phone[href="tel:+91 9876500002"]');
+    const ownerStatuses = await restaurantPage.locator('.order-row:has-text("Hostel 7, Room 304") select.status-select option').allTextContents();
+    for (const status of ["accepted", "preparing", "ready for pickup", "rejected"]) {
+      assert.ok(ownerStatuses.includes(status), `Restaurant status menu includes ${status}`);
+    }
+    recordPass("Restaurant receives the order, customer phone, and all status choices in one menu");
 
     // Restaurant accepts order
     await restaurantPage.selectOption('.order-row:has-text("Hostel 7, Room 304") select.status-select', "accepted");
@@ -454,6 +466,8 @@ async function run() {
       await driverPage.waitForSelector('.notice:has-text("Delivery accepted")');
     }
     await driverPage.waitForSelector('.driver-order-card');
+    await driverPage.waitForSelector('a[href="tel:+91 9876500002"]');
+    const completedOrderLabel = (await driverPage.locator('.driver-order-card h4').first().textContent()).trim();
     recordPass("Driver dashboard received assignment and order card rendered");
 
     // Driver marks order picked up
@@ -487,6 +501,10 @@ async function run() {
     await driverPage.click('.driver-order-actions button:has-text("Verify & mark delivered")');
     await driverPage.waitForSelector('.notice:has-text("Delivery verified and completed")', { timeout: 10000 });
     recordPass("Delivery verified and completed with valid 4-digit customer OTP");
+    await driverPage.waitForSelector(".driver-order-card", { state: "detached" });
+    await driverPage.click('aside button:has-text("My deliveries")');
+    await driverPage.waitForSelector(`.panel .order-row:has-text("${completedOrderLabel}")`);
+    recordPass("Completed delivery leaves the active list and appears in delivery history");
 
     // Customer page updates to Delivered
     await customerPage.waitForSelector('.big-status:has-text("Delivered")', { timeout: 10000 });
@@ -558,6 +576,7 @@ async function run() {
     recordPass("Order status confirms 'Paid via Razorpay'");
 
     // Exercise actual payment-order creation and signature verification without charging a payment.
+    try {
     const razorpaySecret = process.env.RAZORPAY_KEY_SECRET;
     assert.ok(razorpaySecret, "RAZORPAY_KEY_SECRET must be configured for sandbox signature verification");
     const restaurantsResponse = await customerContext.request.get(`${API_URL}/restaurants/all`, {
@@ -627,6 +646,9 @@ async function run() {
     });
     assert.equal(duplicateVerification.status(), 409, "Duplicate payment verification is rejected");
     recordPass("Razorpay sandbox order creation, bad-signature rejection, valid verification, and duplicate handling passed");
+    } catch (error) {
+      recordFail("Razorpay sandbox provider verification", error);
+    }
 
     // -------------------------------------------------------------------------
     // 7. Responsive UI Auditing (Breakpoints: 360, 390, 768, 1024, 1366, 1920)
@@ -800,7 +822,8 @@ async function run() {
         _id: `google-e2e-user-${googleRequestBodies.length}`,
         name: "Google E2E Customer",
         email: body.credential === "e2e-google-login" ? "google-login@example.test" : "google-signup@example.test",
-        role: "customer"
+        role: "customer",
+        phone: "+91 9876500004"
       };
       await route.fulfill({
         status: 200,

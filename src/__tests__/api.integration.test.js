@@ -49,19 +49,30 @@ test("real MongoDB API flow covers checkout, delivery, payment, and socket event
 
     const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const customer = roleAgent("customer");
+    const googleCustomer = roleAgent("customer");
     const restaurantOwner = roleAgent("operations");
     const partner = roleAgent("operations");
     const pendingPartner = roleAgent("operations");
     const admin = roleAgent("operations");
 
+    const missingPhoneRegistration = await request(app).post("/api/auth/register").send({
+      name: "Missing Phone Customer",
+      email: `missing-phone-${suffix}@example.test`,
+      password: "StrongPass123",
+      role: "customer"
+    });
+    assert.equal(missingPhoneRegistration.status, 400);
+
     const customerRegistration = await customer.post("/api/auth/register").send({
       name: "Integration Customer",
       email: `customer-${suffix}@example.test`,
       password: "StrongPass123",
+      phone: "+91 9876543210",
       role: "customer"
     });
     assert.equal(customerRegistration.status, 201, JSON.stringify(customerRegistration.body));
     assert.equal(customerRegistration.body.user.passwordHash, undefined);
+    assert.equal(customerRegistration.body.user.phone, "+91 9876543210");
     const unauthorizedAdminLogin = await request(app).post("/api/auth/login").send({
       email: `customer-${suffix}@example.test`,
       password: "StrongPass123",
@@ -108,17 +119,34 @@ test("real MongoDB API flow covers checkout, delivery, payment, and socket event
         }
         return originalFetch(input, options);
       };
-      const googleSignUp = await request(app).post("/api/auth/google")
+      const googleSignUp = await googleCustomer.post("/api/auth/google")
         .send({ credential: "integration-google-id-token", role: "customer" });
       assert.equal(googleSignUp.status, 200, JSON.stringify(googleSignUp.body));
       assert.equal(googleSignUp.body.user.email, googleEmail);
       assert.equal(googleSignUp.body.user.passwordHash, undefined);
       assert.match(googleSignUp.headers["set-cookie"].join(";"), /HttpOnly/i);
 
-      const googleLogin = await request(app).post("/api/auth/google")
+      const missingPhoneCheckout = await googleCustomer.post("/api/orders").send({
+        address: {
+          label: "Home",
+          line1: "2 Test Street",
+          city: "Rajpura",
+          coords: { type: "Point", coordinates: [0.01, 0.01] }
+        },
+        paymentMode: "cod"
+      });
+      assert.equal(missingPhoneCheckout.status, 400);
+
+      const phoneCompletion = await googleCustomer.patch("/api/auth/me")
+        .send({ phone: "+91 9876543214" });
+      assert.equal(phoneCompletion.status, 200, JSON.stringify(phoneCompletion.body));
+      assert.equal(phoneCompletion.body.user.phone, "+91 9876543214");
+
+      const googleLogin = await googleCustomer.post("/api/auth/google")
         .send({ credential: "integration-google-id-token", role: "customer" });
       assert.equal(googleLogin.status, 200, JSON.stringify(googleLogin.body));
       assert.equal(googleLogin.body.user._id, googleSignUp.body.user._id);
+      assert.equal(googleLogin.body.user.phone, "+91 9876543214");
       assert.equal(await User.countDocuments({ email: googleEmail, role: "customer" }), 1);
     } finally {
       globalThis.fetch = originalFetch;
@@ -128,6 +156,7 @@ test("real MongoDB API flow covers checkout, delivery, payment, and socket event
       name: "Integration Kitchen",
       email: `restaurant-${suffix}@example.test`,
       password: "StrongPass123",
+      phone: "+91 9876543211",
       role: "restaurant"
     });
     assert.equal(restaurantRegistration.status, 201, JSON.stringify(restaurantRegistration.body));
@@ -156,6 +185,7 @@ test("real MongoDB API flow covers checkout, delivery, payment, and socket event
       name: "Integration Rider",
       email: `partner-${suffix}@example.test`,
       password: "StrongPass123",
+      phone: "+91 9876543212",
       role: "partner"
     });
     assert.equal(partnerRegistration.status, 201, JSON.stringify(partnerRegistration.body));
@@ -163,6 +193,7 @@ test("real MongoDB API flow covers checkout, delivery, payment, and socket event
       name: "Pending Integration Rider",
       email: `pending-partner-${suffix}@example.test`,
       password: "StrongPass123",
+      phone: "+91 9876543213",
       role: "partner"
     });
     assert.equal(pendingPartnerRegistration.status, 201, JSON.stringify(pendingPartnerRegistration.body));
@@ -217,6 +248,9 @@ test("real MongoDB API flow covers checkout, delivery, payment, and socket event
     assert.equal(checkout.body.order.status, "placed");
     assert.equal(checkout.body.order.amountBreakup.itemTotal, 399);
     assert.equal(checkout.body.order.amountBreakup.discount, 80);
+    const restaurantOrders = await restaurantOwner.get("/api/orders");
+    const visibleRestaurantOrder = restaurantOrders.body.orders.find((order) => order._id === orderId);
+    assert.equal(visibleRestaurantOrder.customerId.phone, "+91 9876543210");
 
     assert.equal((await customer.patch(`/api/orders/${orderId}/status`).send({ status: "accepted" })).status, 409);
     for (const status of ["accepted", "preparing", "ready_for_pickup"]) {
@@ -229,6 +263,7 @@ test("real MongoDB API flow covers checkout, delivery, payment, and socket event
     const partnerWork = await partner.get("/api/partners/work");
     assert.equal(partnerWork.status, 200);
     assert.equal(partnerWork.body.active.length, 1);
+    assert.equal(partnerWork.body.active[0].customerId.phone, "+91 9876543210");
 
     const trackingOrder = await customer.get(`/api/orders/${orderId}`);
     assert.equal(trackingOrder.status, 200);
@@ -245,9 +280,30 @@ test("real MongoDB API flow covers checkout, delivery, payment, and socket event
     const delivery = await partner.patch(`/api/orders/${orderId}/status`).send({ status: "delivered", deliveryCode });
     assert.equal(delivery.status, 200, JSON.stringify(delivery.body));
     assert.equal(delivery.body.order.otp, undefined);
+    const completedPartnerWork = await partner.get("/api/partners/work");
+    assert.equal(completedPartnerWork.body.active.length, 0);
+    assert.ok(completedPartnerWork.body.history.some((order) => order._id === orderId && order.status === "delivered"));
 
-    const lockoutOrder = await Order.create({
-      orderNumber: `HBLOCK${Date.now()}`,
+    const skippedStatusOrder = await Order.create({
+      orderNumber: `HBSKIP${Date.now()}`,
+      customerId: customerRegistration.body.user._id,
+      restaurantId,
+      items: [{ menuItemId, name: "Integration Thali", quantity: 1, unitPrice: 399, addOns: [] }],
+      amountBreakup: { itemTotal: 399, deliveryFee: 25, taxes: 20, discount: 0, grandTotal: 444 },
+      address,
+      paymentMode: "cod",
+      otp: "4321",
+      statusHistory: [{ status: "placed", changedBy: customerRegistration.body.user._id }]
+    });
+    const directReadyStatus = await restaurantOwner.patch(`/api/orders/${skippedStatusOrder._id}/status`)
+      .send({ status: "ready_for_pickup" });
+    assert.equal(directReadyStatus.status, 200, JSON.stringify(directReadyStatus.body));
+    const backwardsStatus = await restaurantOwner.patch(`/api/orders/${skippedStatusOrder._id}/status`)
+      .send({ status: "accepted" });
+    assert.equal(backwardsStatus.status, 409);
+
+    const retryOrder = await Order.create({
+      orderNumber: `HBRETRY${Date.now()}`,
       customerId: customerRegistration.body.user._id,
       restaurantId,
       partnerId: partnerRegistration.body.user._id,
@@ -259,24 +315,18 @@ test("real MongoDB API flow covers checkout, delivery, payment, and socket event
       otp: "1234",
       statusHistory: [{ status: "out_for_delivery", changedBy: partnerRegistration.body.user._id }]
     });
-    for (let attempt = 1; attempt <= 5; attempt += 1) {
-      const rejectedAttempt = await partner.patch(`/api/orders/${lockoutOrder._id}/status`)
+    for (let attempt = 1; attempt <= 7; attempt += 1) {
+      const rejectedAttempt = await partner.patch(`/api/orders/${retryOrder._id}/status`)
         .send({ status: "delivered", deliveryCode: "0000" });
-      assert.equal(rejectedAttempt.status, attempt === 5 ? 429 : 400);
+      assert.equal(rejectedAttempt.status, 400);
     }
-    const lockedAttempt = await partner.patch(`/api/orders/${lockoutOrder._id}/status`)
+    const missingCode = await partner.patch(`/api/orders/${retryOrder._id}/status`)
+      .send({ status: "delivered" });
+    assert.equal(missingCode.status, 400);
+    const afterRetries = await partner.patch(`/api/orders/${retryOrder._id}/status`)
       .send({ status: "delivered", deliveryCode: "1234" });
-    assert.equal(lockedAttempt.status, 429);
-    await Order.updateOne({ _id: lockoutOrder._id }, {
-      $set: {
-        otpWindowStartedAt: new Date(Date.now() - 16 * 60 * 1000),
-        otpLockedUntil: new Date(Date.now() - 60 * 1000)
-      }
-    });
-    const afterLockout = await partner.patch(`/api/orders/${lockoutOrder._id}/status`)
-      .send({ status: "delivered", deliveryCode: "1234" });
-    assert.equal(afterLockout.status, 200);
-    assert.equal(afterLockout.body.order.otp, undefined);
+    assert.equal(afterRetries.status, 200);
+    assert.equal(afterRetries.body.order.otp, undefined);
 
     const rating = await customer.post(`/api/orders/${orderId}/rating`).send({ rating: 5, review: "Integration test" });
     assert.equal(rating.status, 200, JSON.stringify(rating.body));

@@ -31,3 +31,10 @@
 .admin-actions{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end}
 @media(max-width:680px){.admin-data-row{grid-template-columns:1fr auto;gap:8px}.admin-data-row>.admin-actions{grid-column:1/-1;justify-content:flex-start}.admin-data-row>strong{justify-self:start}}
 .google-login[aria-busy="true"]>div{pointer-events:none;opacity:.65}.google-fallback{display:flex;align-items:center;justify-content:center;gap:12px;width:min(100%,420px);min-height:42px;padding:0 16px;border:1px solid #dadce0;border-radius:4px;background:#fff;color:#3c4043;font:500 14px Arial,sans-serif;cursor:pointer}.google-fallback:hover{background:#f8faff;border-color:#c5d2ec}.google-fallback:disabled{cursor:default}.google-mark{color:#4285f4;font:700 19px Arial,sans-serif}
+.customer-phone{color:var(--orange);font-size:10px;font-weight:700}
+.phone-required-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:#171513aa;backdrop-filter:blur(3px)}
+.phone-required-dialog{width:min(430px,100%);padding:36px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 25px 90px #0004}
+.phone-required-dialog h2{font:700 30px "Space Grotesk";margin:10px 0}
+.phone-required-dialog>p:not(.eyebrow){margin-bottom:20px}
+.phone-required-dialog form{display:grid;gap:13px}
+@media(max-width:480px){.phone-required-dialog{padding:28px 20px}}

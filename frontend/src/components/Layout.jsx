@@ -67,7 +67,10 @@ export default function Layout({ children, user, onLogout }) {
           <span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search for dishes, restaurants or cuisines..." aria-label="Search" />
         </form>
         <nav>
-          {user ? <><Link to="/profile">Profile</Link><button className="nav-button" onClick={onLogout}>Log out</button></> : routeLocation.pathname !== "/auth" && <button className="nav-button" onClick={() => navigate("/auth")}>Log in</button>}
+          {user ? <><Link to="/profile">Profile</Link><button className="nav-button" onClick={onLogout}>Log out</button></> : routeLocation.pathname !== "/auth" && <>
+            <button className="nav-button" onClick={() => navigate("/auth", { state: { backgroundLocation: routeLocation, authMode: "login" } })}>Log in</button>
+            <button className="nav-button signup-nav" onClick={() => navigate("/auth", { state: { backgroundLocation: routeLocation, authMode: "register" } })}>Sign up</button>
+          </>}
           <Link to="/checkout" className="cart-button" aria-label="Open cart">🛒 {count > 0 && <i>{count}</i>}</Link>
         </nav>
       </header>

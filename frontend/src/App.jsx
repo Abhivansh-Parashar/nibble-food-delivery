@@ -22,9 +22,42 @@ function Protected({ children }) {
   return user ? children : <Navigate to={`/auth?next=${encodeURIComponent(location.pathname)}`} replace />;
 }
 
+function RequiredPhoneDialog({ onSaved }) {
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await api.patch("/auth/me", { phone: phone.trim() });
+      onSaved(data.user);
+    } catch (requestError) {
+      setError(getErrorMessage(requestError));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className="required-phone-overlay">
+    <section className="required-phone-dialog" role="dialog" aria-modal="true" aria-labelledby="required-phone-title">
+      <span className="eyebrow">ONE QUICK STEP</span>
+      <h2 id="required-phone-title">Add a phone number</h2>
+      <p>Restaurants and your delivery partner need a number to coordinate your order.</p>
+      <form onSubmit={submit}>
+        <input type="tel" inputMode="tel" required minLength="10" maxLength="20" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Phone number" autoComplete="tel" />
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        <button className="primary-button" disabled={busy}>{busy ? "Saving..." : "Save phone number"}</button>
+      </form>
+    </section>
+  </div>;
+}
+
 export default function App() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const [toast, setToast] = useState("");
   const user = useSelector((state) => state.auth.user);
 
@@ -54,7 +87,7 @@ export default function App() {
     <>
       <Layout user={user} onLogout={logout}>
         <Suspense fallback={<div className="page-loading">Loading page...</div>}>
-          <Routes>
+          <Routes location={location.state?.backgroundLocation || location}>
             <Route path="/" element={<Home onToast={setToast} />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/profile" element={<Protected><Profile onToast={setToast} /></Protected>} />
@@ -71,8 +104,12 @@ export default function App() {
             <Route path="/orders/:id" element={<Protected><TrackOrder onToast={setToast} /></Protected>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          {location.pathname === "/auth" && location.state?.backgroundLocation && <Routes>
+            <Route path="/auth" element={<Auth />} />
+          </Routes>}
         </Suspense>
       </Layout>
+      {user && !user.phone?.trim() && <RequiredPhoneDialog onSaved={(updatedUser) => dispatch(setUser(updatedUser))} />}
       {toast && <div className="toast">{toast}</div>}
     </>
   );

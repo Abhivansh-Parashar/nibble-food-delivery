@@ -22,14 +22,14 @@ const router = Router();
 router.use(requireAuth);
 router.use(requireVerifiedPartner);
 const transitions = {
-  restaurant: { placed: ["accepted", "rejected"], accepted: ["preparing"], preparing: ["ready_for_pickup"] },
+  restaurant: {
+    placed: ["accepted", "preparing", "ready_for_pickup", "rejected"],
+    accepted: ["preparing", "ready_for_pickup"],
+    preparing: ["ready_for_pickup"]
+  },
   partner: { ready_for_pickup: ["picked_up"], picked_up: ["out_for_delivery"], out_for_delivery: ["delivered"] },
   customer: { placed: ["cancelled"], accepted: ["cancelled"] }
 };
-const DELIVERY_CODE_MAX_ATTEMPTS = 5;
-const DELIVERY_CODE_WINDOW_MS = 15 * 60 * 1000;
-const DELIVERY_CODE_LOCKOUT_MS = 15 * 60 * 1000;
-
 const razorpayClient = () => new Razorpay({ key_id: env.RAZORPAY_KEY_ID, key_secret: env.RAZORPAY_KEY_SECRET });
 const orderPopulate = [
   { path: "restaurantId", select: "name slug address deliveryFee prepTimeMins location" },
@@ -64,6 +64,7 @@ router.post("/", requireRole("customer"), validate(z.object({
   paymentMode: z.enum(["cod", "razorpay"]),
   couponCode: z.string().max(30).optional()
 })), asyncHandler(async (req, res) => {
+  if (!req.user.phone?.trim()) throw new HttpError(400, "Add your phone number before placing an order");
   const cart = await Cart.findOne({ customerId: req.user._id });
   if (!cart || !cart.items.length) throw new HttpError(400, "Your cart is empty");
   if (req.body.paymentMode === "razorpay" && (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) && env.NODE_ENV === "production") {
@@ -123,7 +124,9 @@ router.post("/:id/rating", requireRole("customer"), validate(z.object({
 router.get("/", asyncHandler(async (req, res) => {
   const filter = req.user.role === "customer" ? { customerId: req.user._id } :
     req.user.role === "restaurant" ? { restaurantId: req.user.restaurantId } : { partnerId: req.user._id };
-  const orders = await Order.find(filter).sort({ createdAt: -1 }).limit(50).populate("restaurantId", "name");
+  let query = Order.find(filter).sort({ createdAt: -1 }).limit(50).populate("restaurantId", "name");
+  if (req.user.role === "restaurant") query = query.populate("customerId", "name phone");
+  const orders = await query;
   res.json({ success: true, orders });
 }));
 
@@ -323,7 +326,7 @@ router.patch("/:id/status", requireRole("customer", "restaurant", "partner", "ad
 })), asyncHandler(async (req, res) => {
   const orderQuery = Order.findById(req.params.id);
   if (req.user.role === "partner" && req.body.status === "delivered") {
-    orderQuery.select("+otp +otpAttempts +otpWindowStartedAt +otpLockedUntil");
+    orderQuery.select("+otp");
   }
   const order = await orderQuery;
   if (!order) throw new HttpError(404, "Order not found");
@@ -331,64 +334,14 @@ router.patch("/:id/status", requireRole("customer", "restaurant", "partner", "ad
   if (role !== "admin") {
     const belongs = role === "customer" ? order.customerId.equals(req.user._id) :
       role === "restaurant" ? Boolean(req.user.restaurantId) && order.restaurantId.equals(req.user.restaurantId) :
-      order.partnerId?.equals(req.user._id);
+        order.partnerId?.equals(req.user._id);
     if (!belongs) throw new HttpError(403, "You cannot update this order");
     if (!(transitions[role]?.[order.status] ?? []).includes(req.body.status)) {
       throw new HttpError(409, `Cannot transition from ${order.status} to ${req.body.status}`);
     }
     if (req.body.status === "delivered" && role === "partner") {
       if (order.status !== "out_for_delivery") throw new HttpError(409, "Start the delivery before marking it delivered");
-      const now = new Date();
-      if (order.otpLockedUntil && order.otpLockedUntil > now) {
-        throw new HttpError(429, "Too many incorrect delivery codes. Try again after the temporary lockout.");
-      }
       if (!req.body.deliveryCode || req.body.deliveryCode !== order.otp) {
-        const windowStart = new Date(now.getTime() - DELIVERY_CODE_WINDOW_MS);
-        const attemptCount = {
-          $add: [
-            {
-              $cond: [
-                { $lte: [{ $ifNull: ["$otpWindowStartedAt", new Date(0)] }, windowStart] },
-                0,
-                { $ifNull: ["$otpAttempts", 0] }
-              ]
-            },
-            1
-          ]
-        };
-        const attemptState = await Order.findOneAndUpdate(
-          {
-            _id: order._id,
-            $or: [
-              { otpLockedUntil: { $exists: false } },
-              { otpLockedUntil: null },
-              { otpLockedUntil: { $lte: now } }
-            ]
-          },
-          [{
-            $set: {
-              otpAttempts: attemptCount,
-              otpWindowStartedAt: {
-                $cond: [
-                  { $lte: [{ $ifNull: ["$otpWindowStartedAt", new Date(0)] }, windowStart] },
-                  now,
-                  "$otpWindowStartedAt"
-                ]
-              },
-              otpLockedUntil: {
-                $cond: [
-                  { $gte: [attemptCount, DELIVERY_CODE_MAX_ATTEMPTS] },
-                  new Date(now.getTime() + DELIVERY_CODE_LOCKOUT_MS),
-                  "$otpLockedUntil"
-                ]
-              }
-            }
-          }],
-          { new: true }
-        ).select("+otpAttempts +otpLockedUntil");
-        if (!attemptState || (attemptState.otpLockedUntil && attemptState.otpLockedUntil > now)) {
-          throw new HttpError(429, "Too many incorrect delivery codes. Try again after the temporary lockout.");
-        }
         throw new HttpError(400, "The customer delivery code is incorrect");
       }
     }
@@ -398,9 +351,6 @@ router.patch("/:id/status", requireRole("customer", "restaurant", "partner", "ad
     order.deliveredAt = new Date();
     if (role === "partner") {
       order.otp = undefined;
-      order.otpAttempts = 0;
-      order.otpWindowStartedAt = undefined;
-      order.otpLockedUntil = undefined;
     }
   }
   if (req.body.status === "cancelled" || req.body.status === "rejected") {

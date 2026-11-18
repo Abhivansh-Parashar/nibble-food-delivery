@@ -82,7 +82,7 @@ export default function Profile({ onToast }) {
       const city = details.city || details.town || details.village || details.county || "";
       setAddress((current) => ({
         ...current,
-        line1: line1 || current.line1,
+        line1: line1 || current.line1 || result.display_name?.slice(0, 160) || "",
         city: city || current.city,
         postalCode: details.postcode || current.postalCode
       }));
@@ -148,7 +148,7 @@ export default function Profile({ onToast }) {
       <section className="checkout-card"><h2>Personal details</h2><form onSubmit={saveProfile}>
         <label>Name<input required value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} /></label>
         <label>Email<input disabled value={user?.email || ""} /></label>
-        <label>Phone<input value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></label>
+        <label>Phone<input type="tel" inputMode="tel" required minLength="10" maxLength="20" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></label>
         <button className="primary-button" disabled={busy}>Save profile</button>
       </form></section>
       <section className="checkout-card"><h2>Saved delivery addresses</h2>
@@ -157,7 +157,7 @@ export default function Profile({ onToast }) {
         <h3>Add an address</h3>
         <div className="address-map-wrap">
           <div ref={mapElement} className="profile-map" role="application" aria-label="Choose delivery location on map" />
-          <div className="map-help">{resolvingLocation ? "Finding the address for this pin..." : "Click the map or drag the pin to choose the delivery point."}</div>
+          <div className="map-help">{resolvingLocation ? "Finding the address for this pin..." : address.line1 && address.city ? "Location ready. Review the details below, then add this saved address." : "Click the map or drag the pin to choose the delivery point."}</div>
           <button type="button" className="ghost-button map-location-button" onClick={useCurrentLocation} disabled={resolvingLocation}>⌖ Use my current location</button>
         </div>
         <form onSubmit={addAddress} className="address-fields">

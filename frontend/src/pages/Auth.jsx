@@ -8,8 +8,10 @@ export default function Auth() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
-  const [mode, setMode] = useState("login");
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [mode, setMode] = useState(() => location.state?.authMode
+    || (new URLSearchParams(location.search).get("mode") === "register" ? "register" : "login"));
+  const modal = Boolean(location.state?.backgroundLocation);
+  const [form, setForm] = useState({ name: "", email: "", password: "", phone: "" });
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const googleButton = useRef(null);
@@ -42,8 +44,13 @@ export default function Auth() {
 
   const completeSignIn = useCallback((user) => {
     dispatch(setUser(user));
-    navigate(new URLSearchParams(location.search).get("next") || "/");
-  }, [dispatch, location.search, navigate]);
+    const background = location.state?.backgroundLocation;
+    navigate(
+      new URLSearchParams(location.search).get("next")
+        || (background ? `${background.pathname}${background.search}${background.hash}` : "/"),
+      { replace: true }
+    );
+  }, [dispatch, location.search, location.state, navigate]);
 
   const signInWithGoogle = useCallback(async (credential) => {
     if (busyRef.current) return;
@@ -118,7 +125,7 @@ export default function Auth() {
     try {
       const payload = mode === "login"
         ? { email: form.email, password: form.password, role: "customer" }
-        : { ...form, role: "customer" };
+        : { ...form, phone: form.phone.trim(), role: "customer" };
       const { data } = await api.post(`/auth/${mode}`, payload);
       completeSignIn(data.user);
     } catch (error) {
@@ -134,15 +141,22 @@ export default function Auth() {
     setMode((current) => current === "login" ? "register" : "login");
   };
 
+  const closeModal = () => navigate(location.state?.backgroundLocation || "/", { replace: true });
   return (
-    <div className="auth-page">
-      <div className="auth-art">
+    <div
+      className={modal ? "auth-modal-overlay" : "auth-page"}
+      onMouseDown={modal ? (event) => {
+        if (event.target === event.currentTarget) closeModal();
+      } : undefined}
+    >
+      {!modal && <div className="auth-art">
         <span className="eyebrow">WELCOME TO THE GOOD SIDE</span>
         <h1>Eat happy.<br /><em>Live louder.</em></h1>
         <p>One account for every craving, every late-night order and every little treat.</p>
         <div className="auth-art-food">🍟</div>
-      </div>
-      <div className="auth-card">
+      </div>}
+      <div className={modal ? "auth-card auth-modal-card" : "auth-card"} role={modal ? "dialog" : undefined} aria-modal={modal || undefined} aria-label={modal ? "Nibble account access" : undefined}>
+        {modal && <button className="auth-modal-close" type="button" onClick={closeModal} aria-label="Close sign in">×</button>}
         <span className="eyebrow">{mode === "login" ? "WELCOME BACK" : "JOIN THE CLUB"}</span>
         <h2>{mode === "login" ? "Let’s get you fed." : "Your cravings called."}</h2>
         <p>{mode === "login" ? "Log in to pick up where you left off." : "Create an account and make every meal a little more fun."}</p>
@@ -154,6 +168,19 @@ export default function Auth() {
               disabled={busy}
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
+            />
+          )}
+          {mode === "register" && (
+            <input
+              type="tel"
+              inputMode="tel"
+              placeholder="Phone number"
+              required
+              minLength="10"
+              maxLength="20"
+              disabled={busy}
+              value={form.phone}
+              onChange={(event) => setForm({ ...form, phone: event.target.value })}
             />
           )}
           <input

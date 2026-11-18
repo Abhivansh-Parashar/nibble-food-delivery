@@ -16,7 +16,7 @@ const credentials = z.object({
   name: z.string().min(2).max(80).optional(),
   email: z.string().email(),
   password: z.string().min(8).max(128),
-  phone: z.string().min(10).max(20).optional(),
+  phone: z.string().trim().min(10).max(20),
   role: z.enum(["customer", "restaurant", "partner"]).default("customer")
 });
 const loginCredentials = z.object({
@@ -155,7 +155,7 @@ router.get("/me", requireAuth, (req, res) => res.json({ success: true, user: req
 
 router.patch("/me", requireAuth, validate(z.object({
   name: z.string().min(2).max(80).optional(),
-  phone: z.string().min(10).max(20).optional()
+  phone: z.string().trim().min(10).max(20).optional()
 })), asyncHandler(async (req, res) => {
   const user = await User.findByIdAndUpdate(req.user._id, req.body, { new: true, runValidators: true });
   res.json({ success: true, user });
