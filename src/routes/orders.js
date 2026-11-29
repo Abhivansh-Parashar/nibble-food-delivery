@@ -1,8 +1,6 @@
 import crypto from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
-import Razorpay from "razorpay";
-import QRCode from "qrcode";
 import { env } from "../config/env.js";
 import { Cart } from "../models/Cart.js";
 import { MenuItem } from "../models/MenuItem.js";
@@ -17,6 +15,16 @@ import { requireAuth, requireRole, requireVerifiedPartner } from "../middleware/
 import { validate } from "../middleware/validate.js";
 import { calculateAmounts } from "../services/pricingService.js";
 import { getRoute } from "../services/routingService.js";
+import {
+  amountInPaise,
+  closeUpiQr,
+  createUpiQr,
+  fetchUpiQr,
+  findCapturedQrPayment,
+  markOrderPaid,
+  razorpayClient,
+  razorpayDescription
+} from "../services/razorpayPayments.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -30,7 +38,6 @@ const transitions = {
   partner: { ready_for_pickup: ["picked_up"], picked_up: ["out_for_delivery"], out_for_delivery: ["delivered"] },
   customer: { placed: ["cancelled"], accepted: ["cancelled"] }
 };
-const razorpayClient = () => new Razorpay({ key_id: env.RAZORPAY_KEY_ID, key_secret: env.RAZORPAY_KEY_SECRET });
 const orderPopulate = [
   { path: "restaurantId", select: "name slug address deliveryFee prepTimeMins location" },
   { path: "partnerId", select: "name phone" }
@@ -186,93 +193,106 @@ router.post("/:id/payment", requireRole("customer"), asyncHandler(async (req, re
   res.json({ success: true, keyId: env.RAZORPAY_KEY_ID, paymentOrder });
 }));
 
-// Razorpay's UPI QR is a native UPI QR, so it can be scanned by any compatible
-// UPI app. Razorpay also reconciles the payment for reliable status polling.
+// Creates a genuine Razorpay UPI QR (POST /v1/payments/qr_codes) for this order.
+// If the order already has a live QR, that same QR is returned so a repeated
+// request or a modal re-render cannot create a second payable QR.
 router.post("/:id/payment/qr", requireRole("customer"), asyncHandler(async (req, res) => {
   const order = await Order.findOne({ _id: req.params.id, customerId: req.user._id });
   if (!order) throw new HttpError(404, "Order not found");
   assertPayable(order);
 
+  let qr = null;
   if (order.razorpayQrCodeId) {
-    const previousQr = await razorpayClient().qrCode.fetch(order.razorpayQrCodeId);
-    if (previousQr.status === "active") await razorpayClient().qrCode.close(order.razorpayQrCodeId);
-  }
-  if (order.razorpayPaymentLinkId) {
-    const previousLink = await razorpayClient().paymentLink.fetch(order.razorpayPaymentLinkId);
-    if (previousLink.status === "created") await razorpayClient().paymentLink.cancel(order.razorpayPaymentLinkId);
+    try {
+      const existing = await fetchUpiQr(order.razorpayQrCodeId);
+      const closeBy = Number(existing.close_by)
+        || Math.floor((order.razorpayQrExpiresAt?.getTime?.() ?? 0) / 1000);
+      const notExpired = !closeBy || closeBy * 1000 > Date.now();
+      if (existing.status === "active" && notExpired && existing.image_url) {
+        qr = { id: order.razorpayQrCodeId, imageUrl: existing.image_url, amount: amountInPaise(order), expiresAt: closeBy || null };
+      } else {
+        await closeUpiQr(order.razorpayQrCodeId);
+      }
+    } catch (error) {
+      // A stale QR from an old attempt must never be shown; fall through to a fresh one.
+      console.warn(`Replacing unusable Razorpay QR ${order.razorpayQrCodeId}: ${razorpayDescription(error)}`);
+    }
   }
 
-  let qrImage;
-  let expiresAt;
-  try {
-    const qr = await razorpayClient().qrCode.create({
-      type: "upi_qr",
-      name: `Nibble order ${order.orderNumber}`,
-      usage: "single_use",
-      fixed_amount: true,
-      payment_amount: Math.round(order.amountBreakup.grandTotal * 100),
-      description: `Payment for Nibble order ${order.orderNumber}`,
-      close_by: Math.floor(Date.now() / 1000) + 30 * 60,
-      notes: { orderId: order._id.toString(), orderNumber: order.orderNumber }
-    });
-    if (!qr.id || !qr.image_url) throw new Error("Razorpay returned an incomplete UPI QR");
+  if (!qr) {
+    try {
+      qr = await createUpiQr(order);
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      // Surface Razorpay's actual reason (for example QR Codes not being enabled
+      // on the account) instead of silently creating a payment link.
+      throw new HttpError(502, `Unable to generate a UPI QR: ${razorpayDescription(error)}`);
+    }
     order.razorpayQrCodeId = qr.id;
-    qrImage = qr.image_url;
-    expiresAt = qr.close_by;
-  } catch (error) {
-    const link = await razorpayClient().paymentLink.create({
-      amount: Math.round(order.amountBreakup.grandTotal * 100),
-      currency: "INR",
-      accept_partial: false,
-      description: `Nibble order ${order.orderNumber}`,
-      reference_id: `${order.orderNumber}-${Date.now()}`,
-      expire_by: Math.floor(Date.now() / 1000) + 30 * 60,
-      notify: { sms: false, email: false },
-      reminder_enable: false,
-      notes: { orderId: order._id.toString(), orderNumber: order.orderNumber }
-    });
-    const paymentUrl = link.short_url || link.url;
-    if (!paymentUrl) throw new HttpError(502, `Unable to generate a UPI QR: ${error.message}`);
-    qrImage = await QRCode.toDataURL(paymentUrl, {
-      width: 380,
-      margin: 1,
-      errorCorrectionLevel: "M",
-      color: { dark: "#201b19", light: "#ffffff" }
-    });
-    order.razorpayPaymentLinkId = link.id;
-    expiresAt = link.expire_by;
+    order.razorpayQrExpiresAt = qr.expiresAt ? new Date(qr.expiresAt * 1000) : undefined;
+    order.razorpayPaymentLinkId = undefined;
+    await order.save();
   }
 
-  await order.save();
-  res.json({ success: true, qrImage, expiresAt });
+  res.json({
+    success: true,
+    qrId: qr.id,
+    qrImage: qr.imageUrl,
+    amount: qr.amount ?? amountInPaise(order),
+    expiresAt: qr.expiresAt ?? null
+  });
 }));
 
+// Polled by the modal. The order is only settled from Razorpay's own payment
+// records, never from anything the browser claims.
 router.get("/:id/payment/qr", requireRole("customer"), asyncHandler(async (req, res) => {
   const order = await Order.findOne({ _id: req.params.id, customerId: req.user._id });
   if (!order) throw new HttpError(404, "Order not found");
-  if (!order.razorpayQrCodeId && !order.razorpayPaymentLinkId) throw new HttpError(404, "No UPI QR has been created for this order");
+  if (order.paymentStatus === "paid") {
+    return res.json({ success: true, qrStatus: "paid", paymentStatus: "paid", expired: false });
+  }
+  if (!order.razorpayQrCodeId) throw new HttpError(404, "No UPI QR has been created for this order");
 
-  let paymentReceived = false;
-  let paymentSourceStatus;
-  if (order.razorpayQrCodeId) {
-    const qr = await razorpayClient().qrCode.fetch(order.razorpayQrCodeId);
-    paymentSourceStatus = qr.status;
-    paymentReceived = qr.payments_amount_received >= Math.round(order.amountBreakup.grandTotal * 100);
-  } else {
-    const link = await razorpayClient().paymentLink.fetch(order.razorpayPaymentLinkId);
-    paymentSourceStatus = link.status;
-    paymentReceived = link.status === "paid";
+  let qr;
+  try {
+    qr = await fetchUpiQr(order.razorpayQrCodeId);
+  } catch (error) {
+    throw new HttpError(502, `Unable to check the UPI QR: ${razorpayDescription(error)}`);
   }
-  if (paymentReceived && order.paymentStatus !== "paid") {
-    order.paymentStatus = "paid";
-    if (order.razorpayQrCodeId) {
-      const payments = await razorpayClient().qrCode.fetchAllPayments(order.razorpayQrCodeId);
-      if (payments.items?.at(-1)?.id) order.razorpayPaymentId = payments.items.at(-1).id;
+
+  let paid = false;
+  let verificationPending = false;
+  try {
+    const payment = await findCapturedQrPayment(order);
+    if (payment) {
+      const updated = await markOrderPaid(order._id, { paymentId: payment.id, qrCodeId: order.razorpayQrCodeId });
+      paid = Boolean(updated) || (await Order.findById(order._id).select("paymentStatus"))?.paymentStatus === "paid";
+      if (updated) {
+        req.io.to(`order:${order._id}`).emit("order:payment", { paymentStatus: "paid", paymentId: payment.id });
+      }
     }
-    await order.save();
-    req.io.to(`order:${order._id}`).emit("order:payment", { paymentStatus: "paid" });
+  } catch (error) {
+    // A transient provider failure must not be reported as a failed payment.
+    verificationPending = true;
+    console.warn(`Could not verify UPI QR payment for ${order.orderNumber}: ${razorpayDescription(error)}`);
   }
-  res.json({ success: true, qrStatus: paymentSourceStatus, paymentStatus: order.paymentStatus });
+
+  const closeBy = Number(qr.close_by)
+    || Math.floor((order.razorpayQrExpiresAt?.getTime?.() ?? 0) / 1000)
+    || null;
+  const expired = !paid && (qr.status !== "active" || Boolean(closeBy && closeBy * 1000 <= Date.now()));
+
+  res.json({
+    success: true,
+    qrId: order.razorpayQrCodeId,
+    qrImage: qr.image_url ?? null,
+    qrStatus: paid ? "paid" : qr.status,
+    expired,
+    amount: amountInPaise(order),
+    expiresAt: closeBy,
+    paymentStatus: paid ? "paid" : order.paymentStatus,
+    ...(verificationPending ? { verificationPending: true } : {})
+  });
 }));
 
 router.post("/:id/payment/verify", requireRole("customer"), validate(z.object({
@@ -390,11 +410,14 @@ router.patch("/:id/status", requireRole("customer", "restaurant", "partner", "ad
 
   if ((req.body.status === "cancelled" || req.body.status === "rejected")
     && order.paymentStatus !== "paid") {
-    try {
-      if (order.razorpayQrCodeId) await razorpayClient().qrCode.close(order.razorpayQrCodeId);
-      if (order.razorpayPaymentLinkId) await razorpayClient().paymentLink.cancel(order.razorpayPaymentLinkId);
-    } catch (error) {
-      console.warn(`Could not close UPI QR for ${order.orderNumber}: ${error.message}`);
+    if (order.razorpayQrCodeId) await closeUpiQr(order.razorpayQrCodeId);
+    if (order.razorpayPaymentLinkId) {
+      try {
+        const previousLink = await razorpayClient().paymentLink.fetch(order.razorpayPaymentLinkId);
+        if (previousLink.status === "created") await razorpayClient().paymentLink.cancel(order.razorpayPaymentLinkId);
+      } catch (error) {
+        console.warn(`Could not cancel legacy payment link for ${order.orderNumber}: ${razorpayDescription(error)}`);
+      }
     }
   }
 

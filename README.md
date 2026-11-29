@@ -140,7 +140,7 @@ The integration tests require a reachable MongoDB instance. The browser E2E suit
 
 ## Payments
 
-Razorpay credentials are optional. For test-mode provider payments, configure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in the root `.env`. Payment signature verification is implemented; webhook reconciliation is not configured. Do not claim a provider payment has been verified unless you completed it using the provider sandbox.
+Razorpay credentials are optional. For test-mode provider payments, configure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in the root `.env`. Payment signature verification and signed webhook reconciliation are implemented. Configure `RAZORPAY_WEBHOOK_SECRET` from a Razorpay dashboard webhook pointing at `/api/payments/webhook` so UPI QR payments are confirmed server-side. Do not claim a provider payment has been verified unless you completed it using the provider sandbox.
 
 The local application test-payment endpoint is disabled by default and always disabled in production. To use it for a local demonstration, set both `ENABLE_TEST_PAYMENTS=true` for the API and `VITE_ENABLE_TEST_PAYMENTS=true` for the customer Vite app. It is not a real Razorpay payment.
 
@@ -193,6 +193,6 @@ The server emits `order:created`, `order:status`, `order:assigned`, `order:payme
 - Restaurant and partner coordinates use GeoJSON `Point` values with explicit `2dsphere` indexes.
 - The order state machine is checked on the server; clients cannot skip role-owned transitions.
 - The cart is locked to one restaurant by its `restaurantId`.
-- Razorpay order creation, signature verification, and UPI QR payments are implemented; webhook reconciliation is not configured.
+- Razorpay order creation, signature verification, signed webhook reconciliation, and UPI QR payments are implemented.
 - Live tracking resolves the driving route through the public OSRM service with a ten-minute cache and falls back to a straight line (labelled in the UI) when the router is unreachable.
 - The rider marker advances from the recorded pickup time against the route duration, so reopening the page resumes at the real position instead of restarting the animation.

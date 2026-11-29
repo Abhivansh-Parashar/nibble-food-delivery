@@ -19,6 +19,7 @@ const schema = z.object({
   ENABLE_TEST_PAYMENTS: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
   OPENROUTESERVICE_API_KEY: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().optional()
 });

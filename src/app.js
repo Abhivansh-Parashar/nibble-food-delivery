@@ -12,16 +12,19 @@ import partnerRoutes from "./routes/partners.js";
 import supportRoutes from "./routes/support.js";
 import notificationRoutes from "./routes/notifications.js";
 import adminRoutes from "./routes/admin.js";
+import paymentRoutes from "./routes/payments.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
 export function createApp(io) {
   const app = express();
   app.use(helmet());
   app.use(cors({ origin: [env.CLIENT_URL, env.OPERATIONS_URL], credentials: true }));
-  app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
   app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
   app.use((req, res, next) => { req.io = io; next(); });
+  // Razorpay signs the raw webhook body, so this route must see it before JSON parsing.
+  app.use("/api/payments", paymentRoutes);
+  app.use(express.json({ limit: "1mb" }));
   app.get("/health", (req, res) => res.json({ success: true, service: "food-delivery-api", timestamp: new Date().toISOString() }));
   app.use("/api/auth", authRoutes);
   app.use("/api/restaurants", restaurantRoutes);
